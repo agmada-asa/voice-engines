@@ -63,6 +63,9 @@ test("a minus is said in sums with powers, functions, brackets and multiples", (
   "5 - 3 = 2": "5 minus 3 = 2",
   "θ - φ": "θ minus φ",
   "row n - 1": "row n minus 1",
+  "a tree has n - 1 edges": "a tree has n minus 1 edges",
+  "if a - 1 is odd": "if a minus 1 is odd",
+  "{-1, 0, 1}": "{minus 1, 0, 1}",
 }));
 
 test("a label, a range or a bullet has no minus", () => {
@@ -77,6 +80,16 @@ test("a label, a range or a bullet has no minus", () => {
     "5 km -10 km",
     "Questions 5a - 5b",
     "5m - 10m",
+    "10x - 20x faster",
+    "2x - 3 pack",
+    "60w - 100w",
+    "240v - 12v",
+    "from a - z",
+    "keys a - f",
+    "options a - d",
+    "contestant a - 3 goals",
+    "drive c - 20 GB free",
+    "size s - 3 left",
     "step 3 - x marks the spot",
     "for x\n- y",
   ]) assert.equal(spokenProse(written), written);
