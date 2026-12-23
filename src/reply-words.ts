@@ -12,6 +12,8 @@ const LATE = 1;
 const SLACK = 0.4;
 /** Characters Kokoro says in a second, for a piece whose audio hasn't come yet. */
 const PACE = 15;
+/** How long before its first word a turn's audio usually starts, in seconds. */
+const LEAD = 0.3;
 /** The share of the heard letters that may differ from the reply's: as playback starts, and once the canceller has settled. */
 const DIFFERENT = { settling: 0.34, settled: 0.15 };
 /** How long the canceller may take to settle, in seconds from when playback starts after a silence. */
@@ -95,9 +97,20 @@ export class ReplyWords {
     for (const piece of this.pieces.values()) if (piece.from !== undefined) piece.to ??= at;
   }
 
-  /** Whether the words heard from [from] to [to] are only the reply's. */
+  /**
+   * Whether the words heard from [from] to [to] are only the reply's. Never once it has finished: "a queue" right
+   * after "is it a stack or a queue?" is the caller's answer.
+   */
   heard(words: string, from: number, to: number): boolean {
-    return echoes(words, this.during(from, to), this.settling(from, to));
+    return this.playedDuring(from + LEAD, to) && echoes(words, this.during(from, to), this.settling(from, to));
+  }
+
+  /** Whether any of the reply was playing between [from] and [to]. */
+  private playedDuring(from: number, to: number): boolean {
+    for (const { from: start, to: stop, seconds } of this.pieces.values()) {
+      if (start !== undefined && start < to && Math.min(start + seconds, stop ?? Infinity) > from) return true;
+    }
+    return false;
   }
 
   /** Whether speech from [at] to [end] may be the first moments of playback. */

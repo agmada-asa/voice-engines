@@ -34,6 +34,16 @@ test("words count as the reply's only around when it says them", () => {
   assert.equal(new ReplyWords().heard("rules computers use", 1, 2), false);
 });
 
+test("answering a finished question in its own words is the caller", () => {
+  const words = reply("So, is it a stack or a queue?");
+  words.lasts(1, 2.2);
+  // It ends at 12.2 s. A turn's audio starts 0.3 s before its first word.
+  for (const after of [0, 0.3, 0.7, 1.4]) {
+    assert.equal(words.heard("A queue.", 11.9 + after, 12.8 + after), false, `${after} s after`);
+  }
+  assert.ok(words.heard("a queue", 11.4, 12.3), "its own last words, as it says them");
+});
+
 test("a reply that was stopped says nothing more", () => {
   const words = reply(RULES);
   words.quiet(11);

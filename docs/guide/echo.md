@@ -38,7 +38,7 @@ const { text } = await recognizer.transcribe(said, { fast: true });
 if (listener.echoed(text, from)) return; // only the reply
 ```
 
-`from` is where the audio starts, in samples since the listener's first audio. Commands such as "stop", "wait" and "yes" always count as the person's, even when the reply is saying them too.
+`from` is where the audio starts, in samples since the listener's first audio. Commands such as "stop", "wait" and "yes" always count as the person's, even when the reply is saying them too. So does anything said once the reply has finished: "a queue" is an answer to "is it a stack or a queue?", not its echo.
 
 ## Clean a turn before transcribing it
 
