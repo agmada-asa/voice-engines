@@ -70,6 +70,29 @@ setTimeout(() => console.log(JSON.stringify({ ready: false, error: "no model" })
   assert.deepEqual(noted(), ["started"]);
 });
 
+test("stopping while the model loads doesn't speak, or load it again", { skip: process.platform === "win32" }, async (t) => {
+  const slow = join(folder, "slow");
+  writeFileSync(slow, `#!${process.execPath}
+require("node:fs").appendFileSync(${JSON.stringify(logged)}, "started\\n");
+setTimeout(() => {
+  console.log(JSON.stringify({ ready: true }));
+  process.stdin.on("end", () => process.exit()).resume();
+}, 300);
+`);
+  chmodSync(slow, 0o755);
+  const kokoro = new Kokoro({ python: slow });
+  t.after(() => kokoro.killNow());
+  const piece = assert.rejects(
+    kokoro.speakTo("/unused", { text: "one", voice: "af_heart" }),
+    (error) => error instanceof WorkerError && error.kind === "stopped",
+  );
+  while (!readFileSync(logged, "utf8").includes("started")) await new Promise((resolve) => setTimeout(resolve, 5));
+  await kokoro.stop();
+  await piece;
+  assert.equal(kokoro.loaded, false);
+  assert.deepEqual(noted(), ["started"]);
+});
+
 test("stopping lets the piece being said finish and rejects the ones waiting, without loading the model again", { skip: process.platform === "win32" }, async (t) => {
   const kokoro = new Kokoro({ python });
   t.after(() => kokoro.killNow());

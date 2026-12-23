@@ -59,6 +59,8 @@ export abstract class Speaker<Speech extends { text: string; voice: string }> {
         if (queue === this.queue) this.reject(error as WorkerError);
         throw error;
       }
+      // A stop lets a load finish if it's nearly done, and speaking now would load the model again.
+      if (queue.rejected) throw queue.rejected;
       await this.worker.ask({ ...speech, path }, PIECE_MS + speech.text.length * CHARACTER_MS);
     });
     this.turn = done.catch(() => {});
