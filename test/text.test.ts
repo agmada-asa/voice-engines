@@ -50,6 +50,39 @@ test("a minus is said, where it's surely one", () => says({
   "3-1": "3-1",
 }));
 
+test("a minus is said in sums with powers, functions, brackets and multiples", () => says({
+  "x^2 - 4x + 3 = 0": "x squared minus 4x plus 3 = 0",
+  "b² - 4ac": "b squared minus 4ac",
+  "x₁ - x₂": "x₁ minus x₂",
+  "sin(x) - 1": "sin(x) minus 1",
+  "P(A) - P(B)": "P(A) minus P(B)",
+  "x - (y + 1)": "x minus (y plus 1)",
+  "2x - 3 = 5": "2x minus 3 = 5",
+  "y = -x + 2": "y = minus x plus 2",
+  "1 - p": "1 minus p",
+  "5 - 3 = 2": "5 minus 3 = 2",
+  "θ - φ": "θ minus φ",
+  "row n - 1": "row n minus 1",
+}));
+
+test("a label, a range or a bullet has no minus", () => {
+  for (const written of [
+    "question 2, part b - 5 marks",
+    "Section c - 10 questions",
+    "vitamin b - 12 mg",
+    "(b) - 5 marks",
+    "item(s) - 3 left",
+    "open 9am -5pm",
+    "the 1st -3rd of May",
+    "5 km -10 km",
+    "Questions 5a - 5b",
+    "5m - 10m",
+    "step 3 - x marks the spot",
+    "for x\n- y",
+  ]) assert.equal(spokenProse(written), written);
+  says({ "10% -20% off": "10 percent -20 percent off", "from 5 to -10": "from 5 to minus 10", "in 2020, -5 then": "in 2020, minus 5 then" });
+});
+
 test("symbols in words, but only where they're symbols", () => says({
   "A → B": "A to B",
   "research & teaching": "research and teaching",
