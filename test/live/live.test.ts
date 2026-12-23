@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { setTimeout as wait } from "node:timers/promises";
-import { installListener, Kokoro, Listener, pcmOf, Recognizer, Ultra } from "../../src/index.ts";
+import { Chatterbox, CHATTERBOX_VOICES, installListener, Kokoro, Listener, pcmOf, Recognizer, Ultra } from "../../src/index.ts";
 
 const python = process.env.VOICE_ENGINES_PYTHON ?? "python3";
 const folder = mkdtempSync(join(tmpdir(), "voice-engines-live-"));
@@ -52,6 +52,18 @@ function echoOf(pcm24: Buffer, gain: number, delayMs: number): Float32Array {
   // A little of a room.
   for (let i = 900; i < out.length; i++) out[i] += 0.25 * out[i - 900];
   return out;
+}
+
+/** How loud 24 kHz [pcm] is from 0 to 1, counting only the 20 ms stretches where something is said. */
+function level(pcm: Buffer): number {
+  const powers: number[] = [];
+  for (let at = 0; at + 960 <= pcm.length; at += 960) {
+    let sum = 0;
+    for (let i = at; i < at + 960; i += 2) sum += (pcm.readInt16LE(i) / 32_768) ** 2;
+    powers.push(sum / 480);
+  }
+  const spoken = powers.filter((power) => power > Math.max(...powers) / 100);
+  return Number(Math.sqrt(spoken.reduce((sum, power) => sum + power, 0) / spoken.length).toFixed(3));
 }
 
 /** [layers] of sound mixed at their start times (in seconds) over faint noise, [seconds] long. */
@@ -114,6 +126,35 @@ test("Kokoro speaks a sentence that the recogniser reads back", async () => {
   const { text } = await recognizer.transcribe(mic, { language: "en" });
   log(`${Date.now() - began} ms: ${text}`);
   assert.match(text, /transport layer moves data between processes.*across networks/i);
+});
+
+test("Chatterbox speaks what it's given in each voice, at one level and with the silence cut", async () => {
+  const chatterbox = new Chatterbox({ python, log });
+  try {
+    for (const voice of CHATTERBOX_VOICES) {
+      const short = pcmOf(await chatterbox.speak({ text: "Yes.", voice }));
+      const long = pcmOf(await chatterbox.speak({ text: `${REPLY} ${REPLY} It ends here, after minus 3 seconds.`, voice }));
+      const loudness = [short, long].map(level);
+      const { text } = await recognizer.transcribe(mix(Math.ceil(long.length / 48_000) + 1, [[0.2, echoOf(long, 1, 0)]]), { language: "en" });
+      log(`${voice}: ${short.length / 48_000} s and ${long.length / 48_000} s, loudness ${loudness.join(" and ")}: ${text}`);
+      // Over 300 characters, so it's said in two parts.
+      assert.match(text, /transport layer.*across networks.*transport layer.*across networks.*ends here.*(?:minus|-) ?(?:3|three) seconds/is);
+      assert.ok(short.length / 48_000 < 1.5, "the silence around a short piece wasn't cut");
+      for (const loud of loudness) assert.ok(loud > 0.055 && loud < 0.09, `loudness ${loud}`);
+    }
+    // Numbers take far longer to say than they look, and the model stops at 32 s whether or not it has finished.
+    const readings = Array.from({ length: 24 }, (_, i) => (11 + ((i * 377) % 89) + i / 100).toFixed(2)).join(", ");
+    const list = pcmOf(await chatterbox.speak({ text: `The readings were ${readings}, and the last one is the highest.`, voice: "american" }));
+    const { text } = await recognizer.transcribe(mix(Math.ceil(list.length / 48_000) + 1, [[0.2, echoOf(list, 1, 0)]]), { language: "en" });
+    log(`${list.length / 48_000} s of readings: ${text}`);
+    assert.ok(list.length / 48_000 > 34, "the readings were cut off");
+    assert.match(text, /last one is the highest/i);
+    // Left to itself, the model makes up words for this.
+    assert.equal(level(pcmOf(await chatterbox.speak({ text: "...", voice: "young" }))) || 0, 0);
+    await assert.rejects(chatterbox.speak({ text: "Hello.", voice: "../young" as "young" }), /no Chatterbox voice/);
+  } finally {
+    await chatterbox.stop();
+  }
 });
 
 test("sentences are written down right", async () => {

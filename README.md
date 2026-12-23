@@ -27,7 +27,7 @@ const { text } = await recognizer.transcribe(pcm); // raw 16 kHz, 16-bit mono sa
 - **Quick speech to text.** Parakeet Ultra writes down a sentence in about 0.05 seconds on an Apple silicon Mac. Whisper takes over when it isn't sure, or doesn't know the language.
 - **Turn taking.** Events for when someone starts, pauses and finishes, judged from how the sentence sounds as well as the silence after it.
 - **Echo handling.** The reply coming back through the microphone is recognised and ignored, while a real interruption still gets through.
-- **A natural voice.** Kokoro speaks each piece of a reply, with the silence around it cut so that pieces play as one reading.
+- **A natural voice.** Kokoro speaks each piece of a reply almost at once, and Chatterbox takes longer and sounds more like a person. The silence around each piece is cut so that they play as one reading.
 - **Written text to spoken words.** "£2.50", "3/4", "x²" and "→" are put into words first. This part also runs in a browser.
 - **Models that look after themselves.** Each loads when it's first needed, unloads after ten idle minutes, restarts after a failure and stops with your app.
 
@@ -37,7 +37,8 @@ const { text } = await recognizer.transcribe(pcm); // raw 16 kHz, 16-bit mono sa
 | --- | --- | --- |
 | **`Recognizer`** | Speech to text, with live captions | Parakeet Ultra, Whisper large-v3-turbo |
 | **`Listener`** | Turn taking and echo, one per conversation | Silero VAD, Smart Turn v3.2 |
-| **`Kokoro`** | Text to speech, in American and British voices | Kokoro-82M |
+| **`Kokoro`** | Quick text to speech, in American and British voices | Kokoro-82M |
+| **`Chatterbox`** | More lifelike text to speech, in two voices | Chatterbox Turbo |
 | **`voice-engines/text`** | Written text to spoken words | None |
 
 ## What works where
@@ -46,7 +47,7 @@ const { text } = await recognizer.transcribe(pcm); // raw 16 kHz, 16-bit mono sa
 | --- | --- | --- |
 | **Speech to text** | Yes | No |
 | **Turn taking and echo** | Yes | No |
-| **Text to speech** | Yes, on the GPU | Yes, on the CPU, but not tested there yet |
+| **Text to speech** | Yes, on the GPU | `Kokoro` only, on the CPU, and not tested there yet |
 | **Written text to spoken words** | Yes | Yes, and in browsers |
 
 So on Windows it can talk but not listen. `Recognizer.supported` tells your app which it is.
@@ -63,7 +64,7 @@ venv/bin/python3 -m pip install -r node_modules/voice-engines/requirements.txt
 
 On Windows, use `py -m venv venv` and `venv\Scripts\python.exe` instead.
 
-Models download the first time they're used: about 600 MB for Parakeet Ultra, 1.6 GB for Whisper, 350 MB for Kokoro and 11 MB for listening. See [Platforms and downloads](https://voice-engines.allenasa.com/models/platforms).
+Models download the first time they're used: about 600 MB for Parakeet Ultra, 1.6 GB for Whisper, 350 MB for Kokoro, 710 MB for Chatterbox and 11 MB for listening. See [Platforms and downloads](https://voice-engines.allenasa.com/models/platforms).
 
 Next, follow [Getting started](https://voice-engines.allenasa.com/guide/getting-started), which puts the parts together into a conversation.
 
@@ -90,7 +91,7 @@ This is an independent project, not affiliated with or endorsed by the makers of
 
 Parakeet Ultra's Core ML model is by [FluidInference](https://huggingface.co/FluidInference/parakeet-ultra-coreml), from Moondream's and NVIDIA's work, under CC BY 4.0. **Credit it if your app uses it.** It runs through [FluidAudio](https://github.com/FluidInference/FluidAudio).
 
-Thanks also to [Whisper](https://github.com/openai/whisper), [MLX](https://github.com/ml-explore/mlx-examples), [Silero VAD](https://github.com/snakers4/silero-vad), [Smart Turn](https://github.com/pipecat-ai/smart-turn) and [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M).
+Thanks also to [Whisper](https://github.com/openai/whisper), [MLX](https://github.com/ml-explore/mlx-examples), [Silero VAD](https://github.com/snakers4/silero-vad), [Smart Turn](https://github.com/pipecat-ai/smart-turn), [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) and [Chatterbox](https://github.com/resemble-ai/chatterbox).
 
 ## Licence
 

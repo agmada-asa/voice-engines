@@ -8,10 +8,10 @@ description: Which processes voice-engines starts, when models load and unload, 
 
 Each model has its own process, started when it's first needed:
 
-- **Parakeet Ultra, Whisper and Kokoro** each have one, shared by everything that uses the same `Recognizer` or `Kokoro`. Keep one of each for the life of your app.
+- **Parakeet Ultra, Whisper, Kokoro and Chatterbox** each have one, shared by everything that uses the same `Recognizer`, `Kokoro` or `Chatterbox`. Keep one of each for the life of your app.
 - **Each `Listener`** has its own, from when you create it until you `close()` it.
 
-A model unloads after ten minutes with nothing asked of it, to give its memory back. The next request loads it again. `idleMs` changes the time for `Kokoro`, `Ultra` and `Whisper`.
+A model unloads after ten minutes with nothing asked of it, to give its memory back. The next request loads it again. `idleMs` changes the time for `Kokoro`, `Chatterbox`, `Ultra` and `Whisper`.
 
 Call `warm()` when you can tell that speech is coming, such as when someone opens a call, so the first request doesn't wait for a model to load.
 
@@ -22,7 +22,7 @@ listener.close();
 await Promise.all([recognizer.stop(), kokoro.stop()]);
 ```
 
-`stop()` lets a model finish what it was asked. When your app is exiting and can't wait, `killNow()` ends the processes at once. If your app crashes, they notice and exit by themselves.
+`stop()` lets a model finish what it's working on, for up to two seconds. Speech still waiting its turn is rejected. When your app is exiting and can't wait, `killNow()` ends the processes at once. If your app crashes, they notice and exit by themselves.
 
 ## When something fails
 
@@ -42,4 +42,4 @@ A `Listener` doesn't restart by itself, because the conversation it was hearing 
 
 ## Logs
 
-`Recognizer`, `Kokoro` and `Listener` take a `log` function for diagnostics. It's told what went wrong, never anyone's words, so it's safe to keep. Without it, a failed Parakeet Ultra install is silent and Whisper carries on doing the work.
+`Recognizer`, `Kokoro`, `Chatterbox` and `Listener` take a `log` function for diagnostics. It's told what went wrong, never anyone's words, so it's safe to keep. Without it, a failed Parakeet Ultra install is silent and Whisper carries on doing the work.

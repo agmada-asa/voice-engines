@@ -63,6 +63,16 @@ Text to speech. See the [guide](/guide/text-to-speech).
 
 `KOKORO_VERSION` changes when the same text would sound different. `pcmOf(wav)` takes the samples out of a WAV file.
 
+## `Chatterbox`
+
+More lifelike text to speech, on Apple silicon Macs only. See the [guide](/guide/text-to-speech#chatterbox).
+
+`new Chatterbox({ python, voice, idleMs, log })`. Only `python` is needed.
+
+`Chatterbox.supported` is whether it works on this machine. Otherwise it has the same members as `Kokoro`, and its speech is `{ text, voice }`, with no `speed`. `voice` is one of `CHATTERBOX_VOICES`: `young` or `american`.
+
+`CHATTERBOX_VERSION` changes when the voices would sound noticeably different.
+
 ## `Ultra` and `Whisper`
 
 The two recognisers behind `Recognizer`, for when you want just one.
@@ -94,4 +104,4 @@ See [Written text to spoken words](/guide/spoken-text).
 
 ## Types
 
-`CleanAudio`, `GateEvents`, `GateOptions`, `Heard`, `HearOptions`, `ListenerOptions`, `Log`, `Segment`, `Speech`, `Word`, `WorkerFailure`.
+`ChatterboxSpeech`, `ChatterboxVoice`, `CleanAudio`, `GateEvents`, `GateOptions`, `Heard`, `HearOptions`, `ListenerOptions`, `Log`, `Segment`, `Speech`, `Word`, `WorkerFailure`.

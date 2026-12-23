@@ -46,7 +46,7 @@ onBeforeUnmount(stop);
   <section class="ve-voices">
     <div class="container">
       <h2 class="heading">Hear it</h2>
-      <p class="intro">Four of Kokoro's English voices, recorded with voice-engines.</p>
+      <p class="intro">Four of Kokoro's voices and both of Chatterbox's, recorded with voice-engines.</p>
       <div class="grid">
         <button
           v-for="v in voices"

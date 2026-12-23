@@ -48,7 +48,7 @@ const SYMBOLS: [RegExp, string][] = [
   [/\s*°F\b/g, " degrees Fahrenheit"],
   [/\s*°/g, " degrees"],
   [/(?<!&)\s*&\s*(?!&)/g, " and "],
-  // A dash between words is a pause. Beside a number or a lone letter it may be a minus.
+  // A dash between words is a pause. Beside a number or a lone letter it may be a minus that MINUSES wasn't sure of.
   [/\s*—\s*|(?<=\p{L}{2}|["'”’)\]])\s+[-–]\s+(?=\p{L}{2}|["'“‘([])/gu, ", "],
   [/(?<!\+)\s*\+\s*(?=\d)/g, " plus "],
   [/(\d)\s?×\s?(?=\d)/g, "$1 by "],
@@ -59,6 +59,54 @@ const SYMBOLS: [RegExp, string][] = [
   // "read/write", but not "TCP/IP" or "I/O".
   [/(?<=\p{Ll}{2})\/(?=\p{Ll}{2})/gu, " or "],
 ];
+
+/**
+ * Hyphens that are surely minuses, found in the notation as written. Chatterbox skips one and says something else, but
+ * "9am -5pm" and "part b - 5 marks" aren't sums, so any doubt leaves it alone.
+ */
+const MINUSES: [RegExp, string][] = (() => {
+  // Nothing here reaches across a line: that hyphen would be a bullet.
+  const gap = String.raw`[^\S\n]`;
+  const alone = String.raw`(?![\p{L}\p{Nd}'’])`;
+  const power = String.raw`(?:\^(?:\{[^{}\n]*\}|-?[\p{L}\p{Nd}]+)|[⁰¹²³⁴-⁹⁻ⁿ]+)`;
+  // Words that make the letter or number after them a label. A row or a step is often numbered n - 1, so those only
+  // do for the letters lists use.
+  const either = (words: string) => words.split(" ").map((word) => `[${word[0].toUpperCase()}${word[0]}]${word.slice(1)}s?`).join("|");
+  const parts = either("part section question option answer appendix exercise figure table paper letter");
+  const lists = either("block category chapter class column drive from grade group hepatitis item key level list phase plan player point problem row set size step team type unit version vitamin");
+  const unlabelled = `(?<!(?:^|[^\\p{L}])(?:${parts})${gap}(?=[a-z\\d]))(?<!(?:^|[^\\p{L}])(?:${lists})${gap}(?=[a-h\\d]))`;
+  // f(x), sin(x), P(A).
+  const call = String.raw`(?<![\p{L}\p{N}])(?:[a-zA-Z]|sin|cos|tan|log|ln|exp|max|min|det|sqrt)\([^()\n]*\)`;
+  // (y + 1), with something being worked out: "(b)" is a label.
+  const sum = String.raw`(?<![\p{L}\p{N}])\((?=[^()\n]*(?:[+*/^×−]|\s-\s))(?:[^()\p{L}\n]|(?<!\p{L})\p{L}(?!\p{L}))*\)`;
+  const index = String.raw`(?:_[\p{L}\p{Nd}]+|[₀-₉]+)?`;
+  const lone = `(?<![\\p{L}\\p{N}'’])${unlabelled}`;
+  const start = String.raw`(?<![\p{L}\p{N}.])\d+(?:\.\d+)?`;
+  // x, but not a letter that lists or sizes use: x_1, a², 10² or 4x² could only be maths.
+  const before = `(?:${call}|${sum}|${lone}(?:[i-rt-zα-ω]${index}(?:${power}|${alone})|[a-z]${index}${power}|[a-z](?:_\\d|[₀-₉])+${alone})|${start}[a-zα-ω]?${power})`;
+  // "x - a letter" isn't a sum.
+  const after = `(?:\\d|(?!a${gap})[a-zα-ω]${index}(?:${power}|${alone})|${call}|${sum})`;
+  // "b - 5 marks" is a label, and "a - z" is the alphabet, but "a - 1 is odd" is a sum.
+  const counted = String.raw`\d+(?:\.\d+)?${gap}(?!(?:is|are|and|or|if|then|to|for|when|which|must|equals?)\b)\p{L}{2}`;
+  const alphabet = `(?<=(?<![\\p{L}\\p{N}])a${gap}+-${gap}+)[e-z]${alone}`;
+  // 2x may be a speed-up and 60w a power, unless the line has a sum's signs in it.
+  const multiple = `${start}[ntuvwxyzα-ω]${alone}`;
+  const signs = "[=+^²³<>≤≥]";
+  const number = String.raw`(?<![\p{L}\p{N}.,£$€¥₹])${unlabelled}\d+(?:\.\d+)?`;
+  const units = "km|cm|mm|m|kg|mg|g|ml|l|am|pm|mph|hours?|hrs?|minutes?|mins?|seconds?|ms|s|percent|miles?|days?|weeks?|months?|years?";
+  // The end of a number with anything on it, such as "10%", "1st" or "5 km", after which "-20" ends a range.
+  const amount = `(?<![\\p{L}\\p{N}])\\d(?:[\\p{L}\\p{N}.:%°/,]*[\\p{L}\\p{N}%°/])?(?:${gap}(?:${units}))?`;
+  return [
+    [new RegExp(`(?<=${before})${gap}+-${gap}+(?=${after})`, "gu"), " minus "],
+    [new RegExp(`(?<=${lone}[a-hs]${alone})${gap}+-${gap}+(?!${counted}|${alphabet})(?=${after})`, "gu"), " minus "],
+    [new RegExp(`(?<=${multiple})(?:(?=[^\\n]{0,60}${signs})|(?<=${signs}[^\\n]{0,60}))${gap}+-${gap}+(?=${after})`, "gu"), " minus "],
+    [new RegExp(`(?<=${number})${gap}+-${gap}+(?=[a-zα-ω]${alone}(?!${gap}\\p{L}{2})|\\d+(?:\\.\\d+)?${gap}*=)`, "gu"), " minus "],
+    [/\s+−\s+/g, " minus "],
+    [new RegExp(`(?<![\\p{L}\\p{N})\\]^_-]|[\\^_]\\{)(?<!${amount}${gap})(?<![)\\]]${gap})[-−](?=\\.?\\d)`, "gu"), "minus "],
+    // y = -x
+    [new RegExp(`(?<=[=<>≤≥≈]${gap}*)[-−](?=${after})`, "gu"), "minus "],
+  ];
+})();
 
 /** Words Kokoro gets wrong, and spellings it says right. Each was checked by ear. */
 const PRONUNCIATIONS: Record<string, string> = {
@@ -86,7 +134,10 @@ export function hasWords(text: string): boolean {
   return /[\p{L}\p{N}]/u.test(text);
 }
 
-/** [text] with the words Kokoro mispronounces respelt. For its input only, never to show. */
+/**
+ * [text] with the words Kokoro mispronounces respelt. For its input only: never to show, and not for Chatterbox, which
+ * says them right as they're written and gets some of these spellings wrong.
+ */
 export function pronounce(text: string): string {
   return text.replace(MISPRONOUNCED, (word) => PRONUNCIATIONS[word]);
 }
@@ -96,9 +147,10 @@ export function pronounce(text: string): string {
  * ("2", "-3", "n+1"), for a host that can read maths; without it only simple ones are read well.
  */
 export function spokenProse(text: string, { power = simplePower }: { power?: (exponent: string) => string } = {}): string {
-  let spoken = text
-    // A path in passing says just its file's name.
-    .replace(/(?<!\S)(?:~|\.{1,2})?\/[^\s,;:)]+/g, (path) => placeName(path) ?? path)
+  // A path in passing says just its file's name.
+  let spoken = text.replace(/(?<!\S)(?:~|\.{1,2})?\/[^\s,;:)]+/g, (path) => placeName(path) ?? path);
+  for (const [pattern, words] of MINUSES) spoken = spoken.replace(pattern, words);
+  spoken = spoken
     // A dash after an amount, or an en dash between numbers, is a range. A hyphen between plain numbers may be a minus.
     .replace(/([£$€¥₹]\d+(?:[.,]\d+)*(?:k|m|bn)?)\s?[-–]\s?(?=[£$€¥₹]?\d)/g, "$1 to ")
     .replace(/(\d)\s?–\s?(?=\d)/g, "$1 to ")

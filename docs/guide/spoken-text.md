@@ -31,6 +31,7 @@ It has no Node imports, so a browser can use it on its own.
 | `£10–£20`, `3–4` | 10 pounds to 20 pounds, 3 to 4 |
 | `3/4`, `40%` | 3 over 4, 40 percent |
 | `x²`, `10^-3` | x squared, 10 to the power of minus 3 |
+| `x = -2`, `x - y` | x = minus 2, x minus y |
 | `15s`, `200 ms` | 15 seconds, 200 milliseconds |
 | `→`, `≤`, `≈5` | to, is less than or equal to, about 5 |
 | `21°C` | 21 degrees Celsius |
@@ -42,6 +43,6 @@ It leaves things alone when a symbol means something else: "the 80s" stays a dec
 ## The functions
 
 - **`spokenProse(text, { power })`** does all of the above. It expects plain prose, so take Markdown out first. `power` lets an app that can read maths say exponents its own way.
-- **`pronounce(text)`** respells the few words Kokoro gets wrong, such as "LLM" and "macOS". Use it last, on text that's only going to Kokoro, never on text you show.
+- **`pronounce(text)`** respells the few words Kokoro gets wrong, such as "LLM" and "macOS". Use it last, on text that's only going to Kokoro, never on text you show. Chatterbox doesn't need it.
 - **`placeName(text)`** gives the short name of a path or web address, or `undefined` if it's neither.
 - **`hasWords(text)`** is whether there's anything to say. Punctuation alone is what a recogniser writes for silence.
