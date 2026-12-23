@@ -1,6 +1,6 @@
 """Listening for one voice call or dictation: Silero VAD and Smart Turn v3.
 
-src/ears.ts starts one of these per call and talks to it one JSON line at a time. It
+src/listener.ts starts one of these per call and talks to it one JSON line at a time. It
 decides when someone is speaking and when they have finished a turn; the recognisers
 (whisper_worker.py, ultra-worker) and Kokoro (kokoro_worker.py) do the words.
 

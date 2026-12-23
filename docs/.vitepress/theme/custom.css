@@ -1,0 +1,455 @@
+/*
+ * Visual theme for the voice-engines docs, shared with its sibling, agent-engines.
+ * Warm paper and near-black ink, swapped round in dark mode; one blue for links
+ * and focus; an expanded display face for headlines; pill-shaped buttons.
+ * Variables come first; the rules below only cover what variables can't reach.
+ */
+
+:root {
+  color-scheme: light;
+
+  /* Palette */
+  --ve-paper: #f3f0e8;
+  --ve-panel: #fffdf8;
+  --ve-sand: #e7e0d3;
+  --ve-code: #ebe6da;
+  --ve-ink: #14130f;
+  --ve-ink-muted: #514e47;
+  --ve-ink-subtle: #6e6659;
+  --ve-ink-hover: #2c2a24;
+  --ve-ink-active: #3a382f;
+  --ve-blue: #286bf1;
+  --ve-blue-deep: #1e53cb;
+  --ve-blue-hover: #17459f;
+  --ve-blue-tint: rgb(40 107 241 / 0.12);
+  --ve-glow: rgb(40 107 241 / 0.32);
+  --ve-rule: rgb(20 19 15 / 0.22);
+  --ve-rule-soft: rgb(20 19 15 / 0.12);
+  --ve-wash: rgb(20 19 15 / 0.06);
+  --ve-outline: rgb(20 19 15 / 0.35);
+  --ve-backdrop: rgb(20 19 15 / 0.4);
+
+  /* Type */
+  --ve-font-body: "Instrument Sans Variable", "Instrument Sans", sans-serif;
+  --ve-font-display: "Archivo Variable", "Archivo", sans-serif;
+
+  /* VitePress variables */
+  --vp-font-family-base: var(--ve-font-body);
+
+  --vp-c-bg: var(--ve-paper);
+  --vp-c-bg-alt: var(--ve-paper);
+  --vp-c-bg-elv: var(--ve-panel);
+  --vp-c-bg-soft: var(--ve-sand);
+  --vp-c-gutter: var(--ve-rule-soft);
+  --vp-c-divider: var(--ve-rule-soft);
+  --vp-c-border: var(--ve-rule);
+
+  --vp-c-text-1: var(--ve-ink);
+  --vp-c-text-2: var(--ve-ink-muted);
+  --vp-c-text-3: var(--ve-ink-subtle);
+
+  --vp-c-default-soft: var(--ve-wash);
+  --vp-c-brand-1: var(--ve-blue-deep);
+  --vp-c-brand-2: var(--ve-blue-hover);
+  --vp-c-brand-3: var(--ve-blue);
+  --vp-c-brand-soft: var(--ve-blue-tint);
+
+  --vp-nav-bg-color: var(--ve-paper);
+  --vp-nav-screen-bg-color: var(--ve-paper);
+  --vp-sidebar-bg-color: var(--ve-paper);
+  --vp-local-nav-bg-color: var(--ve-paper);
+  --vp-backdrop-bg-color: var(--ve-backdrop);
+
+  --vp-code-color: var(--ve-ink);
+  --vp-code-bg: var(--ve-wash);
+  --vp-code-block-bg: var(--ve-code);
+  --vp-code-block-divider-color: var(--ve-rule-soft);
+  --vp-code-line-number-color: var(--ve-ink-subtle);
+  --vp-code-lang-color: var(--ve-ink-subtle);
+  --vp-code-copy-code-bg: var(--ve-panel);
+  --vp-code-copy-code-hover-bg: var(--ve-panel);
+  --vp-code-copy-code-border-color: var(--ve-rule-soft);
+  --vp-code-copy-code-hover-border-color: var(--ve-rule);
+
+  /* Primary buttons are ink, as on the site. Alternative buttons are outlines. */
+  --vp-button-brand-border: var(--ve-ink);
+  --vp-button-brand-text: var(--ve-paper);
+  --vp-button-brand-bg: var(--ve-ink);
+  --vp-button-brand-hover-border: var(--ve-ink-hover);
+  --vp-button-brand-hover-text: var(--ve-paper);
+  --vp-button-brand-hover-bg: var(--ve-ink-hover);
+  --vp-button-brand-active-border: var(--ve-ink-active);
+  --vp-button-brand-active-text: var(--ve-paper);
+  --vp-button-brand-active-bg: var(--ve-ink-active);
+
+  --vp-button-alt-border: var(--ve-outline);
+  --vp-button-alt-text: var(--ve-ink);
+  --vp-button-alt-bg: transparent;
+  --vp-button-alt-hover-border: var(--ve-ink);
+  --vp-button-alt-hover-text: var(--ve-paper);
+  --vp-button-alt-hover-bg: var(--ve-ink);
+  --vp-button-alt-active-border: var(--ve-ink);
+  --vp-button-alt-active-text: var(--ve-paper);
+  --vp-button-alt-active-bg: var(--ve-ink);
+
+  --vp-input-border-color: var(--ve-rule);
+  --vp-input-bg-color: var(--ve-panel);
+  --vp-local-search-bg: var(--ve-panel);
+  --vp-local-search-result-bg: var(--ve-panel);
+  --vp-local-search-result-border: var(--ve-rule-soft);
+  --vp-local-search-result-selected-bg: var(--ve-sand);
+  --vp-local-search-result-selected-border: var(--ve-blue-deep);
+  --vp-local-search-highlight-bg: var(--ve-blue-tint);
+  --vp-local-search-highlight-text: var(--ve-ink);
+}
+
+/* Dark mode: near-black paper and cream ink, with a lighter blue so links stay readable. */
+.dark {
+  color-scheme: dark;
+
+  --ve-paper: #0d0c0a;
+  --ve-panel: #161512;
+  --ve-sand: #201e1a;
+  --ve-code: #161512;
+  --ve-ink: #f3f0e8;
+  --ve-ink-muted: #bdb6a8;
+  --ve-ink-subtle: #9b9486;
+  --ve-ink-hover: #dcd8ce;
+  --ve-ink-active: #c9c4b8;
+  --ve-blue: #4a86ff;
+  --ve-blue-deep: #7ba4ff;
+  --ve-blue-hover: #a3c0ff;
+  --ve-blue-tint: rgb(74 134 255 / 0.16);
+  --ve-glow: rgb(40 107 241 / 0.42);
+  --ve-rule: rgb(243 240 232 / 0.2);
+  --ve-rule-soft: rgb(243 240 232 / 0.1);
+  --ve-wash: rgb(243 240 232 / 0.08);
+  --ve-outline: rgb(243 240 232 / 0.35);
+  --ve-backdrop: rgb(0 0 0 / 0.6);
+}
+
+::selection {
+  background: rgb(40 107 241 / 0.22);
+  color: var(--ve-ink);
+}
+
+/* Theme toggle: a quiet round button, like the one on the site */
+.VPSwitchAppearance {
+  border-color: var(--ve-rule);
+  background-color: transparent;
+}
+
+.VPSwitchAppearance .check {
+  background-color: var(--ve-ink);
+}
+
+/* The sun and moon sit on the ink knob, so they take the paper colour.
+   VitePress colours the icon element itself, in both modes. */
+.VPSwitchAppearance .check .icon [class^="vpi-"],
+.dark .VPSwitchAppearance .check .icon [class^="vpi-"] {
+  color: var(--ve-paper);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Navigation bar: small uppercase wordmark, underlined current page */
+.VPNavBarTitle .title {
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+}
+
+.VPNav .VPNavBarMenuLink {
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  color: var(--ve-ink);
+}
+
+.VPNav .VPNavBarMenuLink:hover,
+.VPNav .VPNavBarMenuLink.active {
+  color: var(--ve-ink);
+}
+
+.VPNav .VPNavBarMenuLink.active {
+  text-decoration: underline;
+  text-underline-offset: 6px;
+}
+
+.VPNavBar:not(.home.top) {
+  border-bottom: 1px solid var(--ve-rule-soft);
+}
+
+/* Search: pill field with a hairline border */
+.VPNavBarSearch .DocSearch-Button {
+  height: 40px;
+  border: 1px solid var(--ve-rule);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ve-ink-muted);
+  transition: border-color 0.25s;
+}
+
+.VPNavBarSearch .DocSearch-Button:hover {
+  border-color: var(--ve-ink);
+  background: transparent;
+}
+
+.VPLocalSearchBox .shell {
+  border-radius: 22px;
+}
+
+.VPLocalSearchBox .search-bar {
+  border-radius: 999px;
+  border-color: var(--ve-rule);
+}
+
+.VPLocalSearchBox .search-bar:focus-within {
+  border-color: var(--ve-ink);
+}
+
+.VPLocalSearchBox .result {
+  border-radius: 14px;
+}
+
+/* Sidebar: uppercase group labels like the site's small section labels */
+.VPSidebar .VPSidebarItem.level-0 .text {
+  font-size: 12px;
+  font-weight: 550;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ve-ink-subtle);
+}
+
+.VPSidebar .VPSidebarItem.level-1 .text {
+  font-size: 15px;
+  letter-spacing: -0.01em;
+}
+
+.VPSidebar .VPSidebarItem.level-1.is-active > .item > .link > .text {
+  color: var(--ve-blue-deep);
+  font-weight: 600;
+}
+
+/* Document typography */
+.vp-doc h1 {
+  font-family: var(--ve-font-display);
+  font-stretch: 125%;
+  font-size: clamp(26px, 3.4vw, 44px);
+  font-weight: 640;
+  line-height: 1.08;
+  letter-spacing: -0.05em;
+  overflow-wrap: break-word;
+}
+
+.vp-doc h2 {
+  margin: 56px 0 18px;
+  padding-top: 28px;
+  border-top: 1px solid var(--ve-rule);
+  font-size: clamp(25px, 3vw, 34px);
+  font-weight: 550;
+  line-height: 1.14;
+  letter-spacing: -0.04em;
+}
+
+.vp-doc h3 {
+  font-size: clamp(20px, 2vw, 24px);
+  font-weight: 550;
+  line-height: 1.2;
+  letter-spacing: -0.035em;
+}
+
+.vp-doc h4 {
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.vp-doc p {
+  line-height: 1.7;
+}
+
+.vp-doc li {
+  line-height: 1.7;
+}
+
+.vp-doc blockquote {
+  border-left: 2px solid var(--ve-blue);
+  color: var(--ve-ink-muted);
+}
+
+.vp-doc a {
+  font-weight: 500;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 5px;
+}
+
+/* Inline code and code blocks */
+.vp-doc :not(pre) > code {
+  border-radius: 6px;
+  font-weight: 500;
+}
+
+.vp-doc div[class*="language-"] {
+  border: 1px solid var(--ve-rule-soft);
+  border-radius: 18px;
+}
+
+/* Tables: hairlines and small uppercase headers, no zebra stripes */
+.vp-doc table {
+  font-size: 15px;
+  border-top: 1px solid var(--ve-rule);
+  border-bottom: 1px solid var(--ve-rule);
+}
+
+.vp-doc tr,
+.vp-doc tr:nth-child(2n) {
+  background-color: transparent;
+}
+
+.vp-doc th,
+.vp-doc td {
+  border: 0;
+  border-bottom: 1px solid var(--ve-rule-soft);
+  padding: 12px 16px 12px 0;
+  vertical-align: top;
+}
+
+.vp-doc th {
+  background-color: transparent;
+  font-size: 12px;
+  font-weight: 550;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ve-ink-subtle);
+  border-bottom-color: var(--ve-rule);
+}
+
+.vp-doc td {
+  font-size: 15px;
+}
+
+/* Links keep a visible focus ring, shaped like the site's */
+a:focus-visible {
+  outline: 2px solid var(--ve-blue-deep);
+  outline-offset: 5px;
+  border-radius: 2px;
+}
+
+/* Buttons: pills with the site's 13px semibold label */
+.VPHome .VPHero .VPButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 10px 22px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+/* Home hero */
+.VPHome .VPHero {
+  position: relative;
+  isolation: isolate;
+  /* Clip the glow at the sides only: on narrow screens the tile row sits above the hero, and a top clip would cut the glow off in a hard line. */
+  overflow: clip visible;
+}
+
+/* On narrow screens the tile row (HeroTiles.vue) already spaces the headline from the nav bar. */
+@media (max-width: 1099px) {
+  .VPHome .ve-tiles + .VPHero {
+    padding-top: calc(var(--vp-nav-height) + 28px);
+  }
+}
+
+.VPHome .VPHero::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: -18%;
+  right: -22%;
+  width: min(640px, 120vw);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--ve-glow), transparent 65%);
+  filter: blur(40px);
+  pointer-events: none;
+}
+
+/* The floating tiles (HeroTiles.vue) sit in .VPHome, behind the hero text. */
+.VPHome {
+  position: relative;
+}
+
+.VPHome .VPHero .text {
+  /* Narrow enough to break before "for", leaving the right side to the tiles. */
+  max-width: 690px;
+  white-space: normal;
+  font-family: var(--ve-font-display);
+  font-stretch: 125%;
+  font-size: clamp(34px, 8vw, 80px);
+  font-weight: 640;
+  line-height: 1.02;
+  letter-spacing: -0.055em;
+  color: var(--ve-ink);
+}
+
+.VPHome .VPHero .tagline {
+  max-width: 590px;
+  padding-top: 24px;
+  font-size: clamp(16px, 1.4vw, 19px);
+  font-weight: 400;
+  line-height: 1.6;
+  color: var(--ve-ink-muted);
+}
+
+.VPHome .VPHero .actions {
+  gap: 12px 24px;
+  padding-top: 32px;
+}
+
+/* Footer and previous/next links */
+.VPFooter {
+  font-size: 13px;
+  color: var(--ve-ink-subtle);
+}
+
+.VPDocFooter .pager-link {
+  border-radius: 18px;
+  border-color: var(--ve-rule-soft);
+  transition: border-color 0.25s;
+}
+
+.VPDocFooter .pager-link:hover {
+  border-color: var(--ve-ink);
+}
+
+@media (max-width: 767px) {
+  .VPHome .VPHero {
+    padding-inline: 20px;
+  }
+
+  .VPHome .VPHero .actions {
+    padding-top: 24px;
+  }
+
+  .VPHome .VPHero .actions .action {
+    flex: 1 1 100%;
+  }
+
+  .VPHome .VPHero .VPButton {
+    width: 100%;
+  }
+}

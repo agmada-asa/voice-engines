@@ -5,6 +5,14 @@
   "license": "MIT",
   "author": "Agmada Allen Asa",
   "private": true,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/agmada-asa/voice-engines.git"
+  },
+  "homepage": "https://voice-engines.allenasa.com/",
+  "bugs": {
+    "url": "https://github.com/agmada-asa/voice-engines/issues"
+  },
   "type": "module",
   "engines": {
     "node": ">=22"
@@ -27,12 +35,18 @@
     "workers",
     "!**/__pycache__",
     "requirements.txt",
+    "docs/guide/*.md",
+    "docs/models/*.md",
+    "docs/reference/*.md",
+    "examples",
+    "!examples/tsconfig.json",
+    "skills",
     "README.md",
     "LICENSE"
   ],
   "scripts": {
     "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.build.json",
-    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p examples",
     "test": "node --import tsx --test test/*.test.ts",
     "test:live": "node --import tsx --test test/live/*.test.ts",
     "prepare": "npm run build"
@@ -42,5 +56,20 @@
     "tsx": "^4.23.12",
     "typescript": "^5.9.2"
   },
+  "keywords": [
+    "speech-to-text",
+    "text-to-speech",
+    "stt",
+    "tts",
+    "turn-detection",
+    "voice-activity-detection",
+    "echo",
+    "voice",
+    "local",
+    "parakeet",
+    "whisper",
+    "kokoro",
+    "mlx"
+  ],
   "sideEffects": false
 }

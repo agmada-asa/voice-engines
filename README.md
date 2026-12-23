@@ -1,77 +1,86 @@
 # voice-engines
 
-**Speech to text, turn taking and text to speech for voice apps, running on your own machine.**
+[![npm](https://img.shields.io/npm/v/voice-engines)](https://www.npmjs.com/package/voice-engines)
+[![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
 
-It gives a Node app the parts of a spoken conversation that are hard to get right: words written down as they're said, knowing when someone has finished talking, not mistaking the reply's own echo for them, and a voice that pauses where a reader would. Nothing is sent to a cloud service once the models are downloaded.
+**Local speech to text, turn taking and text to speech for Node apps.**
 
-Your app keeps the microphone, the speaker, the agent and the interface.
+A spoken conversation has parts that are hard to get right: writing words down quickly, knowing when someone has finished talking, not mistaking the reply's own echo for them, and a voice that pauses where a reader would. voice-engines does those with models that run on your own machine. Once they're downloaded, nothing is sent to a cloud service.
+
+**[Read the documentation and hear the voices](https://voice-engines.allenasa.com/)**
 
 ```ts
-import { installListener, Kokoro, Listener, pcmOf, Recognizer } from "voice-engines";
+import { Kokoro, Recognizer } from "voice-engines";
 
-const python = "/path/to/venv/bin/python3"; // with requirements.txt installed
-const recognizer = new Recognizer({ python });
+const python = "venv/bin/python3"; // with requirements.txt installed
+
 const kokoro = new Kokoro({ python });
-await Promise.all([recognizer.warm(true), kokoro.warm(), installListener()]);
+const wav = await kokoro.speak({ text: "What would you like to know?", voice: "af_heart" });
 
-let turn: Buffer[] = [];
-const listener = new Listener({
-  python,
-  on: {
-    ready: () => openMic((pcm) => { turn.push(pcm); listener.audio(pcm); }), // 16 kHz, 16-bit mono
-    speech: () => {},   // they started talking
-    pause: () => {},    // they stopped, perhaps for breath
-    aside: () => { turn = []; listener.endTurn(); }, // that was only the reply's echo
-    over: async () => { // they've finished
-      const said = Buffer.concat(turn);
-      turn = [];
-      listener.endTurn();
-      const { text } = await recognizer.transcribe(said);
-      const wav = await kokoro.speak({ text: await answer(text), voice: "af_heart" });
-      listener.reply(1, pcmOf(wav)); // so its echo can be recognised
-      play(wav, { onStart: () => listener.playing(1), onStop: () => listener.quiet() });
-    },
-    failed: console.error,
-  },
-});
+const recognizer = new Recognizer({ python });
+await recognizer.warm();
+const { text } = await recognizer.transcribe(pcm); // raw 16 kHz, 16-bit mono samples
 ```
+
+## What you get
+
+- **Quick speech to text.** Parakeet Ultra writes down a sentence in about 0.05 seconds on an Apple silicon Mac. Whisper takes over when it isn't sure, or doesn't know the language.
+- **Turn taking.** Events for when someone starts, pauses and finishes, judged from how the sentence sounds as well as the silence after it.
+- **Echo handling.** The reply coming back through the microphone is recognised and ignored, while a real interruption still gets through.
+- **A natural voice.** Kokoro speaks each piece of a reply, with the silence around it cut so that pieces play as one reading.
+- **Written text to spoken words.** "£2.50", "3/4", "x²" and "→" are put into words first. This part also runs in a browser.
+- **Models that look after themselves.** Each loads when it's first needed, unloads after ten idle minutes, restarts after a failure and stops with your app.
 
 ## What's in it
 
 | Part | What it does | Models |
 | --- | --- | --- |
-| `Recognizer` | Speech to text. Parakeet Ultra writes a sentence in about 0.05 s, and Whisper takes over when Ultra isn't sure, isn't installed or doesn't know the language. `caption` writes down unfinished speech. | Parakeet Ultra (Core ML), Whisper large-v3-turbo (MLX) |
-| `Listener` | Says when the caller starts, pauses and finishes, and ignores the reply coming back through the mic. | Silero VAD, Smart Turn v3.2 |
-| `Kokoro` | Text to speech, with the silence around each piece cut to a natural pause, and British pronunciations for British voices. | Kokoro-82M (MLX, or ONNX on the CPU) |
-| `voice-engines/text` | Puts notation into words before it's spoken: "£2.50", "3/4", "x²", "→". Works in a browser. | None |
+| **`Recognizer`** | Speech to text, with live captions | Parakeet Ultra, Whisper large-v3-turbo |
+| **`Listener`** | Turn taking and echo, one per conversation | Silero VAD, Smart Turn v3.2 |
+| **`Kokoro`** | Text to speech, in American and British voices | Kokoro-82M |
+| **`voice-engines/text`** | Written text to spoken words | None |
 
-Each model runs in its own process, loads when it's first needed, and unloads after ten idle minutes. Every process stops with the app that started it. A model that breaks is restarted by the next request.
+## Install
 
-## What it needs
+Requires Node 22 or later, ESM only, and Python 3.10 to 3.13.
 
-- Node 22 or later. ESM only.
-- Python 3.10 to 3.13 with `requirements.txt` installed:
+```sh
+npm install voice-engines
+python3 -m venv venv
+venv/bin/python3 -m pip install -r node_modules/voice-engines/requirements.txt
+```
 
-  ```sh
-  python3 -m venv venv
-  venv/bin/python3 -m pip install -r node_modules/voice-engines/requirements.txt
-  ```
-- **Speech to text** needs an Apple silicon Mac. Parakeet Ultra also needs Xcode's command line tools: its worker is built on your Mac the first time, which takes a few minutes in the background. Whisper does the work until then.
-- **Text to speech** runs on macOS and Linux, faster on Apple silicon.
+**Speech to text needs an Apple silicon Mac.** Text to speech also runs on other Macs and on Linux.
 
-Models download the first time they're used: about 600 MB for Parakeet Ultra, 1.6 GB for Whisper and 11 MB for listening. Parakeet Ultra and the listening models are kept in `~/Library/Application Support/voice-engines` and shared by every app that uses this package (`VOICE_ENGINES_DIR` moves it). Whisper and Kokoro go in the Hugging Face cache.
+Models download the first time they're used: about 600 MB for Parakeet Ultra, 1.6 GB for Whisper, 350 MB for Kokoro and 11 MB for listening. See [Platforms and downloads](https://voice-engines.allenasa.com/models/platforms).
 
-## Good to know
+Next, follow [Getting started](https://voice-engines.allenasa.com/guide/getting-started), which puts the parts together into a conversation.
 
-- `transcribe` takes a `prompt` of names and terms to expect. Only Whisper can use it, so an unusual word that Parakeet Ultra is sure it heard isn't corrected.
-- `fast: true` gives Whisper one pass. Use it in conversation, where a late answer is worse than a slightly doubtful one.
-- The echo check needs the reply's audio and `playing` as it starts, give or take 0.2 s. Send `playing` straight away even if the audio is still on its way: it's lined up from there when it comes, within 2 s. Without them, a loud speaker can interrupt itself. It adds to the browser's echo cancellation rather than replacing it.
-- An echo canceller takes about a second to settle each time a reply starts, and lets scraps through that no longer sound like the reply. Pass each piece's words to `says`, and drop a turn or caption when `echoed(text, from)` says its words are only the reply's. Commands such as "stop" and "wait" are always the caller's.
-- While a reply plays, speech is held for up to 0.9 s until it's known not to be the echo. `speech` then says when it really started, so keep the last couple of seconds of audio.
-- Errors are `WorkerError`s with a `kind`: `missing`, `loading`, `timeout`, `stopped` or `failed`.
+There are runnable [examples](examples) that speak, transcribe a file and split a recording into turns.
+
+## For coding agents
+
+- To have your agent set it up, point it at [Set up with a coding agent](https://voice-engines.allenasa.com/guide/agent-setup.md).
+- The [voice-engines skill](skills/voice-engines/SKILL.md) gives Claude Code and other agents the core pattern and the mistakes to avoid. Copy the folder into `.claude/skills/`.
+- The npm package includes the docs as Markdown, the examples and the skill, so an agent can read them in `node_modules/voice-engines/`.
+- The whole docs site is in [llms-full.txt](https://voice-engines.allenasa.com/llms-full.txt).
+
+## What it leaves to you
+
+voice-engines covers the speech only. The microphone, the speaker, the agent that answers, queueing and caching speech, and the interface all stay in your app.
+
+## Project status
+
+voice-engines is pre-1.0, so the API may change between minor versions. Bugs and requests go in [GitHub Issues](https://github.com/agmada-asa/voice-engines/issues).
+
+This is an independent project, not affiliated with or endorsed by the makers of the models.
 
 ## Credits
 
-Parakeet Ultra's Core ML model is by [FluidInference](https://huggingface.co/FluidInference/parakeet-ultra-coreml), from Moondream's and NVIDIA's work, under CC BY 4.0: credit it if your app uses it. It runs through [FluidAudio](https://github.com/FluidInference/FluidAudio). Thanks also to [Whisper](https://github.com/openai/whisper) and [MLX](https://github.com/ml-explore/mlx-examples), [Silero VAD](https://github.com/snakers4/silero-vad), [Smart Turn](https://github.com/pipecat-ai/smart-turn) and [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M).
+Parakeet Ultra's Core ML model is by [FluidInference](https://huggingface.co/FluidInference/parakeet-ultra-coreml), from Moondream's and NVIDIA's work, under CC BY 4.0. **Credit it if your app uses it.** It runs through [FluidAudio](https://github.com/FluidInference/FluidAudio).
 
-MIT licensed. The models have their own licences.
+Thanks also to [Whisper](https://github.com/openai/whisper), [MLX](https://github.com/ml-explore/mlx-examples), [Silero VAD](https://github.com/snakers4/silero-vad), [Smart Turn](https://github.com/pipecat-ai/smart-turn) and [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M).
+
+## Licence
+
+[MIT](LICENSE). The models have [their own licences](https://voice-engines.allenasa.com/models/overview).

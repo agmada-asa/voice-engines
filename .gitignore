@@ -3,3 +3,6 @@ dist/
 *.tgz
 __pycache__/
 .build/
+venv/
+docs/.vitepress/cache/
+docs/.vitepress/dist/
