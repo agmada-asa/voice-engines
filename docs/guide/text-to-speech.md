@@ -4,6 +4,8 @@ description: Speaking text with Kokoro, choosing a voice, playing long replies i
 
 # Text to speech
 
+Runs on the GPU of an Apple silicon Mac, and on the CPU on Windows, Linux and Intel Macs, where it hasn't been tested yet.
+
 ```ts
 import { Kokoro } from "voice-engines";
 

@@ -28,6 +28,9 @@ hero:
     - theme: brand
       text: Get started
       link: /guide/getting-started
+    - theme: alt
+      text: Mac, Windows or Linux?
+      link: /models/platforms#what-runs-where
 # Shown by HomeHighlights.vue. Icons are Lucide names.
 highlights:
   - icon: captions

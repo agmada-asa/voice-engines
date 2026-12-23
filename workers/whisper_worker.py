@@ -15,9 +15,10 @@ import sys
 
 # Started with -I, Python leaves the script's own folder off the import path.
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from voice_common import leave_with_parent, offline_first, retry_online  # noqa: E402
+from voice_common import leave_with_parent, offline_first, read_utf8, retry_online  # noqa: E402
 
 leave_with_parent()
+read_utf8()
 offline_first()
 
 import mlx.core as mx  # noqa: E402

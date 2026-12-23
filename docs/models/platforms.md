@@ -6,20 +6,32 @@ description: What voice-engines needs on each platform, how much it downloads an
 
 ## What runs where
 
-| | Apple silicon Mac | Intel Mac, Linux |
+| | Apple silicon Mac | Windows, Linux, Intel Mac |
 | --- | --- | --- |
-| Speech to text | Yes | No |
-| Turn taking and echo | Yes | Not tested |
-| Text to speech | Yes, on the GPU | Yes, on the CPU |
-| `voice-engines/text` | Yes | Yes, and in browsers |
+| Speech to text (`Recognizer`) | Yes | No |
+| Turn taking and echo (`Listener`) | Yes | No |
+| Text to speech (`Kokoro`) | Yes, on the GPU | Yes, on the CPU, but not tested there yet |
+| Written text to spoken words (`voice-engines/text`) | Yes | Yes, and in browsers |
 
-`Recognizer.supported` says whether this machine can turn speech into text.
+**On Windows, voice-engines can talk but not listen.** The same goes for Linux and Intel Macs. Speech to text and turn taking use Apple's Neural Engine and MLX, which only Apple silicon Macs have.
+
+So far voice-engines has only been run on an Apple silicon Mac. The engine that other platforms use was tested there too, and its packages are available for Windows, Linux and Intel Macs. If it doesn't work on yours, please [open an issue](https://github.com/agmada-asa/voice-engines/issues).
+
+Check `Recognizer.supported` before using `Recognizer` or `Listener`. It's `false` anywhere they can't run:
+
+```ts
+import { Recognizer } from "voice-engines";
+
+if (!Recognizer.supported) hideMicrophone(); // still fine to use Kokoro
+```
+
+If you use them anyway, `Recognizer` rejects with a `WorkerError` and `Listener` calls `failed`.
 
 ## What it needs
 
 - **Node 22 or later.** ESM only.
-- **Python 3.10 to 3.13**, with `requirements.txt` installed. A virtual environment keeps it apart from your other projects.
-- **Xcode's command line tools**, for Parakeet Ultra only: `xcode-select --install`. Its worker is built on your Mac the first time, at low priority, which takes a few minutes. Without them, Whisper does all the speech to text.
+- **Python 3.10 to 3.13**, with `requirements.txt` installed. A virtual environment keeps it apart from your other projects. On Windows its Python is `venv\Scripts\python.exe`, not `venv/bin/python3`.
+- **Xcode's command line tools**, on a Mac and for Parakeet Ultra only: `xcode-select --install`. Its worker is built on your Mac the first time, at low priority, which takes a few minutes. Without them, Whisper does all the speech to text.
 
 ## Downloads
 
@@ -36,6 +48,7 @@ Models download the first time they're used, and work offline after that.
 The shared folder is used by every app that has voice-engines, so a model is only downloaded once:
 
 - macOS: `~/Library/Application Support/voice-engines`
+- Windows: `%LOCALAPPDATA%\voice-engines`
 - Linux: `~/.local/share/voice-engines`, or under `XDG_DATA_HOME`
 
 Set `VOICE_ENGINES_DIR` to keep it somewhere else. `dataDir()` returns the folder in use.

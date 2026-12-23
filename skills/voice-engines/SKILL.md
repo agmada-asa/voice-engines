@@ -18,7 +18,7 @@ Read these before guessing at an API. Prefer the copy in `node_modules`, which m
 
 ## Adding it to a project
 
-Follow https://voice-engines.allenasa.com/guide/agent-setup.md (also `docs/guide/agent-setup.md` in the package). In short: Node 22+, ESM only, server-side only; `npm install voice-engines`; a Python 3.10 to 3.13 environment with its `requirements.txt` installed. Speech to text needs an Apple silicon Mac.
+Follow https://voice-engines.allenasa.com/guide/agent-setup.md (also `docs/guide/agent-setup.md` in the package). In short: Node 22+, ESM only, server-side only; `npm install voice-engines`; a Python 3.10 to 3.13 environment with its `requirements.txt` installed. `Recognizer` and `Listener` only work on an Apple silicon Mac. On Windows, Linux and Intel Macs only `Kokoro` and `voice-engines/text` run, and `Kokoro` hasn't been tested there yet.
 
 Leave these to the person, and ask:
 
@@ -58,6 +58,8 @@ const listener = new Listener({
 
 - **Audio in is raw 16 kHz, 16-bit mono. Kokoro's audio out is 24 kHz.** `pcmOf(wav)` removes a WAV header and doesn't resample. `listener.reply()` takes the 24 kHz samples as they are.
 - **Keep one `Recognizer` and one `Kokoro`** for the app's lifetime, and one `Listener` per conversation. Call `listener.close()` when it ends.
+- **Check `Recognizer.supported`** before using `Recognizer` or `Listener` in an app that also runs on Windows, Linux or Intel Macs.
+- **On Windows the environment's Python is `venv/Scripts/python.exe`**, not `venv/bin/python3`.
 - **Call `endTurn()` after every `over` and `aside`.**
 - **Echo needs telling.** If the reply plays through a speaker, call `says`, `reply`, `playing` and `quiet`, and drop a turn when `echoed(text, from)` is true. Also ask the browser for `echoCancellation: true`.
 - **Reply ids go up** through the conversation. Never reuse one.

@@ -4,6 +4,8 @@ description: How Recognizer writes speech down with Parakeet Ultra and Whisper, 
 
 # Speech to text
 
+Works on Apple silicon Macs only. `Recognizer.supported` is `false` on Windows, Linux and Intel Macs.
+
 ```ts
 import { Recognizer } from "voice-engines";
 

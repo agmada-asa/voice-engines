@@ -18,9 +18,14 @@ export const WORKERS = join(dirname(fileURLToPath(import.meta.url)), "..", "work
  */
 export function dataDir(): string {
   if (process.env.VOICE_ENGINES_DIR) return process.env.VOICE_ENGINES_DIR;
-  return process.platform === "darwin"
-    ? join(homedir(), "Library", "Application Support", "voice-engines")
-    : join(process.env.XDG_DATA_HOME || join(homedir(), ".local", "share"), "voice-engines");
+  return join(appData(), "voice-engines");
+}
+
+/** Where this platform keeps apps' data for the current user. */
+function appData(): string {
+  if (process.platform === "darwin") return join(homedir(), "Library", "Application Support");
+  if (process.platform === "win32") return process.env.LOCALAPPDATA || join(homedir(), "AppData", "Local");
+  return process.env.XDG_DATA_HOME || join(homedir(), ".local", "share");
 }
 
 /** The SHA-256 of a file, as hex. */

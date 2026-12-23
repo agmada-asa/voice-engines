@@ -4,6 +4,8 @@ description: What each Listener event means, when a turn counts as over, and how
 
 # Turn taking
 
+Works on Apple silicon Macs only. On Windows, Linux and Intel Macs, check `Recognizer.supported` first: it's `false` there.
+
 A `Listener` hears one conversation or dictation and says what the person is doing. Silero VAD hears when there's speech, and Smart Turn judges from the sound of it whether they've finished.
 
 ```ts

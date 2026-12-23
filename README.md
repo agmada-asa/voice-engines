@@ -40,6 +40,17 @@ const { text } = await recognizer.transcribe(pcm); // raw 16 kHz, 16-bit mono sa
 | **`Kokoro`** | Text to speech, in American and British voices | Kokoro-82M |
 | **`voice-engines/text`** | Written text to spoken words | None |
 
+## What works where
+
+| | Apple silicon Mac | Windows, Linux, Intel Mac |
+| --- | --- | --- |
+| **Speech to text** | Yes | No |
+| **Turn taking and echo** | Yes | No |
+| **Text to speech** | Yes, on the GPU | Yes, on the CPU, but not tested there yet |
+| **Written text to spoken words** | Yes | Yes, and in browsers |
+
+So on Windows it can talk but not listen. `Recognizer.supported` tells your app which it is.
+
 ## Install
 
 Requires Node 22 or later, ESM only, and Python 3.10 to 3.13.
@@ -50,7 +61,7 @@ python3 -m venv venv
 venv/bin/python3 -m pip install -r node_modules/voice-engines/requirements.txt
 ```
 
-**Speech to text needs an Apple silicon Mac.** Text to speech also runs on other Macs and on Linux.
+On Windows, use `py -m venv venv` and `venv\Scripts\python.exe` instead.
 
 Models download the first time they're used: about 600 MB for Parakeet Ultra, 1.6 GB for Whisper, 350 MB for Kokoro and 11 MB for listening. See [Platforms and downloads](https://voice-engines.allenasa.com/models/platforms).
 

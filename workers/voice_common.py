@@ -1,4 +1,7 @@
-"""What every Python worker here shares: leaving with its parent, and loading cached models without the network."""
+"""
+What the Python workers here share: leaving with their parent, reading requests as UTF-8, and loading cached models
+without the network.
+"""
 
 import os
 import sys
@@ -18,6 +21,11 @@ def leave_with_parent():
             time.sleep(1)
 
     threading.Thread(target=watch, daemon=True).start()
+
+
+def read_utf8():
+    """Reads requests as UTF-8, which Node writes. Windows would otherwise use its own encoding and garble "£"."""
+    sys.stdin.reconfigure(encoding="utf-8")
 
 
 # Set on the second try, when the models weren't all in the local cache.

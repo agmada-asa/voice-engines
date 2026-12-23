@@ -8,15 +8,27 @@ description: Install voice-engines and its Python packages, say a sentence, writ
 
 Requires Node 22 or later, ESM only, and Python 3.10 to 3.13.
 
-```sh
+::: code-group
+
+```sh [macOS and Linux]
 npm install voice-engines
 python3 -m venv venv
 venv/bin/python3 -m pip install -r node_modules/voice-engines/requirements.txt
 ```
 
-The models run in Python and Swift processes that the library starts for you. You pass it the path of the Python to use.
+```powershell [Windows]
+npm install voice-engines
+py -m venv venv
+venv\Scripts\python.exe -m pip install -r node_modules\voice-engines\requirements.txt
+```
 
-**Speech to text needs an Apple silicon Mac.** Text to speech also runs on other Macs and on Linux. See [Platforms and downloads](/models/platforms).
+:::
+
+The models run in Python and Swift processes that the library starts for you. You pass it the path of the Python to use. The examples here use `venv/bin/python3`; on Windows, use `venv/Scripts/python.exe`.
+
+::: warning What works on your machine
+**Speech to text and turn taking only work on an Apple silicon Mac.** On Windows, Linux and Intel Macs you can use text to speech, which hasn't been tested there yet. See [what runs where](/models/platforms#what-runs-where).
+:::
 
 ## Say something
 
@@ -35,6 +47,8 @@ await kokoro.stop();
 The first run downloads the model, about 340 MB on an Apple silicon Mac.
 
 ## Write something down
+
+This and the next part need an Apple silicon Mac.
 
 ```ts
 import { Recognizer } from "voice-engines";

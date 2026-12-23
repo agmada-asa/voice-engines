@@ -42,7 +42,7 @@ export default defineConfig({
       llmstxt({
         domain: "https://voice-engines.allenasa.com",
         details:
-          "voice-engines is an npm package (Node 22+, ESM only) that runs speech to text, turn taking and text to speech on the user's own machine. Speech to text needs an Apple silicon Mac. If you are a coding agent adding it to someone's project, follow [Set up with a coding agent](https://voice-engines.allenasa.com/guide/agent-setup.md) step by step.",
+          "voice-engines is an npm package (Node 22+, ESM only) that runs speech to text, turn taking and text to speech on the user's own machine. Speech to text and turn taking only work on an Apple silicon Mac; on Windows, Linux and Intel Macs only text to speech runs. If you are a coding agent adding it to someone's project, follow [Set up with a coding agent](https://voice-engines.allenasa.com/guide/agent-setup.md) step by step.",
       }),
     ],
   },

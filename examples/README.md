@@ -8,7 +8,7 @@ Small programs that run, each in one file you can copy.
 | [transcribe.ts](transcribe.ts) | Speech to text. Writes down any audio file, with the time each sentence starts. |
 | [turns.ts](turns.ts) | Turn taking. Plays an audio file to the listener as if it were a microphone, and prints when the speaker starts, pauses and finishes, with the words of each turn. |
 
-`speak.ts` runs on macOS and Linux. The other two need an Apple silicon Mac.
+`transcribe.ts` and `turns.ts` need an Apple silicon Mac. `speak.ts` should also run on Windows, Linux and Intel Macs, but hasn't been tested there yet.
 
 ## Running them
 

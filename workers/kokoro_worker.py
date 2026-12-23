@@ -21,13 +21,14 @@ import wave
 
 # Started with -I, Python leaves the script's own folder off the import path.
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from voice_common import leave_with_parent, offline_first, retry_online  # noqa: E402
+from voice_common import leave_with_parent, offline_first, read_utf8, retry_online  # noqa: E402
 
 FILES = sys.argv[1]
 WARM_VOICE = sys.argv[2]
 THREADS = sys.argv[3]
 
 leave_with_parent()
+read_utf8()
 offline_first()
 # Set before NumPy and ONNX load.
 for variable in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "VECLIB_MAXIMUM_THREADS", "NUMEXPR_NUM_THREADS"):

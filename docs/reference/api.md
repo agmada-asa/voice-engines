@@ -14,7 +14,7 @@ Speech to text. See the [guide](/guide/speech-to-text).
 
 | Member | What it does |
 | --- | --- |
-| `Recognizer.supported` | Whether this machine can turn speech into text. |
+| `Recognizer.supported` | Whether `Recognizer` and `Listener` work on this machine: `true` on Apple silicon Macs only. |
 | `warm(call?)` | Resolves once something can hear speech. `true` loads Whisper as well. |
 | `transcribe(pcm, options?)` | Writes down raw 16 kHz, 16-bit mono samples. Resolves to `Heard`. |
 | `caption(pcm)` | Quick words for unfinished speech, or `undefined` if Parakeet Ultra isn't loaded. |

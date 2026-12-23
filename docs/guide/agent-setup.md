@@ -25,8 +25,9 @@ Work through these steps in order. Stop and ask the person where a step says so:
 - Node 22 or later: `node --version`.
 - voice-engines is ESM only. The project needs `"type": "module"` in `package.json`, `.mjs` files, or a TypeScript setup that outputs ESM. If it's CommonJS, use `await import("voice-engines")` rather than converting the project.
 - It starts processes, so it belongs in server-side or desktop code (Node, Electron's main process, a CLI). Only `voice-engines/text` runs in a browser.
-- `uname -sm`. Speech to text needs `Darwin arm64`. On anything else, tell the person that only text to speech will work, and ask whether that's enough.
-- Python 3.10 to 3.13: `python3 --version`.
+- The platform: `node -p "process.platform + ' ' + process.arch"`. `Recognizer` and `Listener` need `darwin arm64`. On anything else, including Windows, tell the person that only text to speech will work and that it hasn't been tested there yet, and ask whether that's enough.
+- If the app will run on other people's machines, ask which platforms. Check `Recognizer.supported` in the app and hide the microphone where it's `false`.
+- Python 3.10 to 3.13: `python3 --version`, or `py --version` on Windows.
 - For Parakeet Ultra, Xcode's command line tools: `xcode-select -p`. If they're missing, ask the person to run `xcode-select --install`. Whisper does the work without them.
 
 ### 2. Decide which parts it needs
@@ -46,6 +47,8 @@ npm install voice-engines
 python3 -m venv venv
 venv/bin/python3 -m pip install -r node_modules/voice-engines/requirements.txt
 ```
+
+On Windows, make the environment with `py -m venv venv`, and use `venv/Scripts/python.exe` wherever these steps say `venv/bin/python3`.
 
 Use the project's own package manager if it has a lockfile for one, and its own Python environment if it has one. Add `venv/` to `.gitignore`.
 
