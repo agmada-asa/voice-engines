@@ -4,7 +4,6 @@
   "description": "Local speech to text, turn taking and text to speech for voice apps, on your own machine.",
   "license": "MIT",
   "author": "Agmada Allen Asa",
-  "private": true,
   "repository": {
     "type": "git",
     "url": "git+https://github.com/agmada-asa/voice-engines.git"

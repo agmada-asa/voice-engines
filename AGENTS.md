@@ -2,7 +2,7 @@
 
 This file is for coding agents working on the library itself. If you're using the library in another project, read [skills/voice-engines/SKILL.md](skills/voice-engines/SKILL.md) instead.
 
-A TypeScript library (Node 22+, ESM only) that runs local speech models in long-lived worker processes. Pre-1.0, and not published yet. The [README](README.md) says what it does and needs.
+A TypeScript library (Node 22+, ESM only) that runs local speech models in long-lived worker processes. Pre-1.0, and [on npm](https://www.npmjs.com/package/voice-engines). The [README](README.md) says what it does and needs.
 
 ## Layout
 
