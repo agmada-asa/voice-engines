@@ -50,6 +50,10 @@ const SYMBOLS: [RegExp, string][] = [
   [/(?<!&)\s*&\s*(?!&)/g, " and "],
   // A dash between words is a pause. Beside a number or a lone letter it may be a minus.
   [/\s*—\s*|(?<=\p{L}{2}|["'”’)\]])\s+[-–]\s+(?=\p{L}{2}|["'“‘([])/gu, ", "],
+  // Before a number that doesn't follow another one, or after a lone letter as in "x - 1", it is a minus. Chatterbox
+  // would skip it and say something else.
+  [/(?<![\p{L}\p{N})\]-])(?<![\p{N})\]]\s)[-−](?=\.?\d)/gu, "minus "],
+  [/(?<=(?<![\p{L}\p{N}'’])[a-z])\s+[-−]\s+(?=\d|[b-z](?![\p{L}\p{N}'’]))|\s+−\s+/gu, " minus "],
   [/(?<!\+)\s*\+\s*(?=\d)/g, " plus "],
   [/(\d)\s?×\s?(?=\d)/g, "$1 by "],
   [/\be\.g\.(?=\s|,|$)/gi, "for example"],
@@ -86,7 +90,10 @@ export function hasWords(text: string): boolean {
   return /[\p{L}\p{N}]/u.test(text);
 }
 
-/** [text] with the words Kokoro mispronounces respelt. For its input only, never to show. */
+/**
+ * [text] with the words Kokoro mispronounces respelt. For its input only: never to show, and not for Chatterbox, which
+ * says them right as they're written and gets some of these spellings wrong.
+ */
 export function pronounce(text: string): string {
   return text.replace(MISPRONOUNCED, (word) => PRONUNCIATIONS[word]);
 }

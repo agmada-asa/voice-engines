@@ -36,12 +36,25 @@ test("maths written in prose", () => {
   assert.equal(spokenProse("n^2", { power: (exponent) => `raised to ${exponent}` }), "n raised to 2");
 });
 
+test("a minus is said, where it's surely one", () => says({
+  "x - y, then i - 1": "x minus y, then i minus 1",
+  "3 − 1": "3 minus 1",
+  "Plan B - it works": "Plan B - it works",
+  "x - a letter": "x - a letter",
+  "x = -2 or (−3)": "x = minus 2 or (minus 3)",
+  "it was -0.5": "it was minus 0.5",
+  "-7": "minus 7",
+  "2026-10-04": "2026-10-04",
+  "a 16-bit COVID-19 F-35": "a 16-bit COVID-19 F-35",
+  "3 -1": "3 -1",
+  "3-1": "3-1",
+}));
+
 test("symbols in words, but only where they're symbols", () => says({
   "A → B": "A to B",
   "research & teaching": "research and teaching",
   "it works - mostly": "it works, mostly",
   "it works—mostly": "it works, mostly",
-  "x - y": "x - y",
   "read/write": "read or write",
   "TCP/IP": "TCP/IP",
   "C++17": "C++17",
