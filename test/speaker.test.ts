@@ -53,6 +53,23 @@ test("pieces asked for together are said one at a time, and a bad one doesn't st
   assert.deepEqual(noted(), ["started", "one", "bad", "three"]);
 });
 
+test("when the model can't load, everything waiting hears at once, and the next request tries again", { skip: process.platform === "win32" }, async (t) => {
+  const broken = join(folder, "broken");
+  writeFileSync(broken, `#!${process.execPath}
+require("node:fs").appendFileSync(${JSON.stringify(logged)}, "started\\n");
+setTimeout(() => console.log(JSON.stringify({ ready: false, error: "no model" })), 50);
+`);
+  chmodSync(broken, 0o755);
+  const kokoro = new Kokoro({ python: broken });
+  t.after(() => kokoro.killNow());
+  const ask = () => kokoro.speakTo("/unused", { text: "one", voice: "af_heart" });
+  const results = await Promise.allSettled([ask(), ask(), ask()]);
+  for (const result of results) assert.match(String((result as PromiseRejectedResult).reason), /no model/);
+  assert.deepEqual(noted(), ["started"]);
+  await assert.rejects(ask(), /no model/);
+  assert.deepEqual(noted(), ["started"]);
+});
+
 test("stopping lets the piece being said finish and rejects the ones waiting, without loading the model again", { skip: process.platform === "win32" }, async (t) => {
   const kokoro = new Kokoro({ python });
   t.after(() => kokoro.killNow());

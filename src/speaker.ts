@@ -20,8 +20,8 @@ export abstract class Speaker<Speech extends { text: string; voice: string }> {
   private readonly worker: LineWorker;
   /** Settles once everything asked for so far is done, so a piece's time starts when its turn comes. */
   private turn: Promise<unknown> = Promise.resolve();
-  /** Counts the stops, so what was waiting for its turn at one doesn't start the model again. */
-  private stops = 0;
+  /** Replaced, with a reason, to reject everything waiting for its turn, which would only start the model again. */
+  private queue: { rejected?: WorkerError } = {};
 
   /** Runs [script], in the workers folder, on [python] with [args]. [name] is for errors and the log. */
   protected constructor(name: string, { python, script, args, log, idleMs = 10 * 60_000 }: {
@@ -49,13 +49,26 @@ export abstract class Speaker<Speech extends { text: string; voice: string }> {
 
   /** Speaks into [path], an absolute path, as a 24 kHz, 16-bit mono WAV. Rejects with a WorkerError if it can't. */
   async speakTo(path: string, speech: Speech): Promise<void> {
-    const asked = this.stops;
+    const queue = this.queue;
     const done = this.turn.then(async () => {
-      if (this.stops !== asked) throw new WorkerError("stopped", `${this.name} was stopped.`);
+      if (queue.rejected) throw queue.rejected;
+      try {
+        await this.worker.warm();
+      } catch (error) {
+        // It would fail the same way for each of them, one load after another.
+        if (queue === this.queue) this.reject(error as WorkerError);
+        throw error;
+      }
       await this.worker.ask({ ...speech, path }, PIECE_MS + speech.text.length * CHARACTER_MS);
     });
     this.turn = done.catch(() => {});
     await done;
+  }
+
+  /** Rejects everything waiting for its turn. What's asked for next starts afresh. */
+  private reject(why: WorkerError) {
+    this.queue.rejected = why;
+    this.queue = {};
   }
 
   /** The speech as a 24 kHz, 16-bit mono WAV. */
@@ -72,12 +85,12 @@ export abstract class Speaker<Speech extends { text: string; voice: string }> {
 
   /** Lets go of the model once it has said the piece it's on, for up to two seconds. Pieces still waiting are rejected. */
   stop(): Promise<void> {
-    this.stops++;
+    this.reject(new WorkerError("stopped", `${this.name} was stopped.`));
     return this.worker.stop();
   }
 
   killNow(): void {
-    this.stops++;
+    this.reject(new WorkerError("stopped", `${this.name} was stopped.`));
     this.worker.killNow();
   }
 }

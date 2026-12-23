@@ -123,7 +123,9 @@ def load():
             return [trimmed(levelled(samples), RATE, piece)]
         if tries == 1:
             raise ValueError("Chatterbox couldn't finish saying that.")
-        halves = pieces(piece, lengths(piece)[-1] // 2 + 1) if " " in piece else [piece]
+        # A long web address has no spaces to split at, but a single word isn't worth breaking.
+        size = lengths(piece)[-1]
+        halves = pieces(piece, size // 2 + 1) if " " in piece or size > 40 else [piece]
         return [part for half in halves for part in say(half, tries - 1)]
 
     def create(text, voice, _speed):
