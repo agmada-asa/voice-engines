@@ -5,3 +5,5 @@ kokoro-onnx==0.6.1
 mlx-whisper==0.4.3; platform_system == 'Darwin' and platform_machine == 'arm64'
 mlx-audio==0.6.4; platform_system == 'Darwin' and platform_machine == 'arm64'
 misaki[en]==0.9.4; platform_system == 'Darwin' and platform_machine == 'arm64'
+# 2.16 took out torch.jit.script, which misaki's English needs.
+torch<2.16; platform_system == 'Darwin' and platform_machine == 'arm64'
