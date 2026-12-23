@@ -69,8 +69,11 @@ function mix(seconds: number, layers: [number, Float32Array | Buffer][]): Buffer
   return out;
 }
 
-/** Hears [mic] in real time while the reply plays from 0.5 s, and returns what happened and when, in seconds. */
-async function listen(mic: Buffer): Promise<{ what: string; at: number }[]> {
+/**
+ * Hears [mic] in real time while the reply plays from 0.5 s, and returns what happened and when, in seconds.
+ * With [late], the reply's audio reaches the listener that many seconds after it started playing.
+ */
+async function listen(mic: Buffer, late?: number): Promise<{ what: string; at: number }[]> {
   const events: { what: string; at: number }[] = [];
   let sent = 0;
   const heard = (what: string) => events.push({ what, at: sent / 32_000 });
@@ -79,10 +82,13 @@ async function listen(mic: Buffer): Promise<{ what: string; at: number }[]> {
       python, log,
       on: {
         ready: () => void (async () => {
-          listener.reply(1, reply);
+          const starts = 16_000 - (16_000 % 1280);
+          const arrives = late === undefined ? undefined : starts + Math.round(late * 25) * 1280;
+          if (arrives === undefined) listener.reply(1, reply);
           const began = Date.now();
           for (; sent < mic.length; sent += 1280) {
-            if (sent === 16_000 - (16_000 % 1280)) listener.playing(1);
+            if (sent === starts) listener.playing(1);
+            if (sent === arrives) listener.reply(1, reply);
             listener.audio(mic.subarray(sent, sent + 1280));
             await wait(Math.max(0, began + sent / 32 - Date.now()));
           }
@@ -133,6 +139,11 @@ test("listening while a reply plays", { concurrency: true }, async (t) => {
         log(`echo ${gain}/${delay}: ${JSON.stringify(events)}`);
         assert.deepEqual(events.filter(({ what }) => what === "speech" || what === "over"), []);
       })),
+    t.test("an echo whose audio comes after it started playing isn't the caller", async () => {
+      const events = await listen(mix(10, [[0.5, echoOf(reply, 0.5, 60)]]), 0.8);
+      log(`late audio: ${JSON.stringify(events)}`);
+      assert.deepEqual(events.filter(({ what }) => what === "speech" || what === "over"), []);
+    }),
     t.test("the caller cutting in over the echo is heard, and takes the turn", async () => {
       const events = await listen(mix(10, [[0.5, echoOf(reply, 0.2, 120)], [3, say("Wait, stop, what does a router do?")]]));
       log(`cut in: ${JSON.stringify(events)}`);

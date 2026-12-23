@@ -29,7 +29,8 @@ In:
   {"accept": n}         the host answered turn n: its voice counts towards the call's voice.
   {"reply": "<base64>", "id": n}
                         piece n of the reply, as sent to the client: 24 kHz, 16-bit mono.
-  {"playing": n}        the client started playing piece n (sent in order with the mic audio).
+  {"playing": n}        the client started playing piece n (sent in order with the mic audio). It may
+                        come before piece n's "reply": the audio is placed from here when it comes.
   {"quiet": true}       the client stopped playing the reply.
 
 Out:
@@ -151,6 +152,8 @@ ECHO_BINS = slice(5, 96)
 # How far the reply's echo may sit from where the client said it started playing, in frames: a
 # client's mic batches and a speaker's own delay put it later, a late `playing` earlier.
 ECHO_LAGS = range(-12, 51)
+# How long a piece that started playing before its audio came counts as maybe echoing (2 s, in frames).
+ECHO_WAIT = 125
 # Frames compared at once (256 ms), and how far below the window's peak a bin is floored: without the
 # floor, the noise in the gaps between words decides the score instead of the speech.
 ECHO_FRAMES = 16
@@ -207,6 +210,8 @@ class EchoMatch:
         self.mic = []  # the mic's recent frames, newest last
         self.frame = 0  # number of the next mic frame
         self.pieces = {}  # piece id -> its frames, until it plays
+        # piece id -> [first frame, last frame or None] of a piece that started playing before its audio came
+        self.waiting = {}
         self.placed = []  # (first frame, frames) of pieces playing or played lately, oldest first
         self.recent = []  # this stretch's scores, newest last, with its `confirm` score, mic frame and level each was taken at
         self.confirmed = []
@@ -232,22 +237,42 @@ class EchoMatch:
         # Each bin fades no faster than a room lets it (ECHO_TAIL_DB).
         for t in range(1, len(frames)):
             frames[t] = np.maximum(frames[t], frames[t - 1] - ECHO_TAIL_DB)
+        # Already playing: it goes where it started, cut where playback stopped.
+        if piece_id in self.waiting:
+            start, stop = self.waiting.pop(piece_id)
+            self.place(start, frames if stop is None else frames[:max(0, stop - start)])
+            return
         self.pieces[piece_id] = frames
         for old in sorted(self.pieces)[:-16]:
             del self.pieces[old]
 
     def playing(self, piece_id):
-        """The client started playing [piece_id] now: its echo follows from here, give or take ECHO_LAGS."""
+        """The client started playing [piece_id] now: its echo follows from here, give or take ECHO_LAGS.
+
+        A piece whose audio hasn't come yet is placed here once it does, so a host that fetches the audio
+        after the client starts playing it still lines it up with the mic.
+        """
         frames = self.pieces.pop(piece_id, None)
-        if frames is None or not len(frames):
+        if frames is None:
+            self.waiting[piece_id] = [self.frame, None]
+            for old in sorted(self.waiting)[:-16]:
+                del self.waiting[old]
             return
-        self.placed.append((self.frame, frames))
-        self.placed = [(start, f) for start, f in self.placed if start + len(f) + ECHO_LAGS.stop + ECHO_FRAMES > self.frame]
+        self.place(self.frame, frames)
+
+    def place(self, start, frames):
+        """Puts a playing piece's [frames] on the mic's frame clock from [start], forgetting pieces long past."""
+        if len(frames):
+            self.placed.append((start, frames))
+        self.placed = [(first, f) for first, f in self.placed if first + len(f) + ECHO_LAGS.stop + ECHO_FRAMES > self.frame]
 
     def quiet(self):
         """Playback stopped now: nothing more of the reply follows."""
         self.placed = [(start, frames[:max(0, self.frame - start)]) for start, frames in self.placed if self.frame > start]
         self.pieces = {}
+        for span in self.waiting.values():
+            if span[1] is None:
+                span[1] = self.frame
 
     def hear(self, chunk):
         """Adds a chunk of mic audio (float, 16 kHz) to the mic's frames."""
@@ -268,6 +293,9 @@ class EchoMatch:
         # Reply frame r can be heard as mic frame r + lag; the mic window is the last ECHO_FRAMES frames.
         earliest = self.frame - ECHO_FRAMES - (ECHO_LAGS.stop - 1)
         latest = self.frame - 1 - ECHO_LAGS.start
+        # A piece playing whose audio hasn't come yet may be what the mic hears: speech waits for it.
+        if any(stop is None and self.frame - start < ECHO_WAIT for start, stop in self.waiting.values()):
+            return True
         return any(start <= latest and start + len(frames) - 1 >= earliest for start, frames in self.placed)
 
     def reference(self, first, count):

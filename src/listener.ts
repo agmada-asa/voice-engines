@@ -101,7 +101,10 @@ export class Listener {
     this.send({ reply: pcm.toString("base64"), id });
   }
 
-  /** The client started playing piece [id] now. A piece never passed to `reply` is ignored. */
+  /**
+   * The client started playing piece [id] now. Call it as soon as the client says so, even before the piece's
+   * `reply`: the audio is lined up from here when it comes, and speech meanwhile waits for it (up to 2 s).
+   */
   playing(id: number): void {
     this.send({ playing: id });
   }

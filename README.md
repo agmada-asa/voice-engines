@@ -65,7 +65,7 @@ Models download the first time they're used: about 600 MB for Parakeet Ultra, 1.
 
 - `transcribe` takes a `prompt` of names and terms to expect. Only Whisper can use it, so an unusual word that Parakeet Ultra is sure it heard isn't corrected.
 - `fast: true` gives Whisper one pass. Use it in conversation, where a late answer is worse than a slightly doubtful one.
-- The echo check needs the reply's audio before it plays and `playing` as it starts, give or take 0.2 s. Without them, a loud speaker can interrupt itself. It adds to the browser's echo cancellation rather than replacing it.
+- The echo check needs the reply's audio and `playing` as it starts, give or take 0.2 s. Send `playing` straight away even if the audio is still on its way: it's lined up from there when it comes, within 2 s. Without them, a loud speaker can interrupt itself. It adds to the browser's echo cancellation rather than replacing it.
 - While a reply plays, speech is held for up to 0.9 s until it's known not to be the echo. `speech` then says when it really started, so keep the last couple of seconds of audio.
 - Errors are `WorkerError`s with a `kind`: `missing`, `loading`, `timeout`, `stopped` or `failed`.
 
