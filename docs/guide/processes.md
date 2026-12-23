@@ -22,7 +22,7 @@ listener.close();
 await Promise.all([recognizer.stop(), kokoro.stop()]);
 ```
 
-`stop()` lets a model finish what it was asked. When your app is exiting and can't wait, `killNow()` ends the processes at once. If your app crashes, they notice and exit by themselves.
+`stop()` lets a model finish what it's working on, for up to two seconds. Speech still waiting its turn is rejected. When your app is exiting and can't wait, `killNow()` ends the processes at once. If your app crashes, they notice and exit by themselves.
 
 ## When something fails
 

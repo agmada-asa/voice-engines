@@ -56,7 +56,9 @@ if (Chatterbox.supported) {
 
 Both voices were made up with a voice design model, so they aren't anyone's. `CHATTERBOX_VOICES` lists them.
 
-It has no `speed`, and it reads a line slightly differently each time. Every piece comes out equally loud. Text over 300 characters is said in parts and joined, so asking for a sentence at a time gets you the first words sooner.
+It has no `speed`, and it reads a line slightly differently each time. Every piece comes out equally loud. Text over 300 characters is said in parts and joined, sooner if it's full of numbers, so asking for a sentence at a time gets you the first words sooner.
+
+In a long list of numbers it can repeat or misread one. Kokoro is the better choice for those.
 
 ## Long replies
 

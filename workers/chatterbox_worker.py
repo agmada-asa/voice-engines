@@ -11,6 +11,8 @@ it, which speaking doesn't need, so the worker never downloads or keeps it.
 import os
 import re
 import sys
+from bisect import bisect_right
+from itertools import accumulate
 
 # Started with -I, Python leaves the script's own folder off the import path.
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -26,33 +28,49 @@ offline_first()
 os.environ["TQDM_DISABLE"] = "1"
 
 import numpy as np  # noqa: E402
-from speaking import serve, trimmed  # noqa: E402
+from speaking import END_S, serve, trimmed  # noqa: E402
 
 MODEL = "mlx-community/chatterbox-turbo-8bit"
 VOICES = os.path.join(HERE, "voices")
 RATE = 24_000
 
-# The most characters said in one go. Its sound drifts over long passages, and it stops after 32 s.
+# The most said in one go, in letters' worth of time. Its sound drifts over long passages, and it stops after 32 s,
+# finished or not. This much takes about 19 s.
 MOST = 300
+STOPS_S = 32
+# How many letters' worth a digit takes to say ("1987" is "nineteen eighty-seven"), and a capital, which may be spelt out.
+DIGIT = 4
+CAPITAL = 3
 # How loud speech is made, and the loudest any sample may get. Left alone, one piece can be twice as loud as the next.
 # This is between Kokoro's Heart (0.06) and Puck (0.09), measured the same way.
 LEVEL = 0.07
 PEAK = 0.95
 
 
-def pieces(text):
-    """[text] in parts of up to MOST characters, split after a sentence if possible, then a clause, then a word."""
+def lengths(text):
+    """How much of MOST is used by the end of each character of [text]."""
+    return list(accumulate(DIGIT if char.isdigit() else CAPITAL if char.isupper() else 1 for char in text))
+
+
+def pieces(text, most=MOST):
+    """
+    [text] in parts that each take up to [most] to say, split after a sentence if possible, then a clause, then a word.
+    Parts with no letter or digit are left out, since the model makes up words for them.
+    """
     parts, rest = [], " ".join(text.split())
-    while len(rest) > MOST:
-        start = rest[: MOST + 1]
-        ends = [
-            max((match.end() for match in re.finditer(pattern, start)), default=0)
-            for pattern in (r"[.!?][\"')”’]*\s", r"[,;:]\s", r"\s")
-        ]
-        cut = next((end for end in ends if end), MOST)
+    while rest:
+        fits = max(1, bisect_right(lengths(rest), most))
+        cut = len(rest)
+        if fits < cut:
+            start = rest[: fits + 1]
+            ends = [
+                max((match.end() for match in re.finditer(pattern, start)), default=0)
+                for pattern in (r"[.!?][\"')”’]*\s", r"[,;:]\s", r"\s")
+            ]
+            cut = next((end for end in ends if end), fits)
         parts.append(rest[:cut].strip())
         rest = rest[cut:].strip()
-    return [*parts, rest] if rest else parts
+    return [part for part in parts if any(char.isalnum() for char in part)]
 
 
 def levelled(samples):
@@ -95,13 +113,24 @@ def load():
             )
         return voices[name]
 
+    def say(piece, tries=3):
+        """
+        The samples of [piece]. If the model ran until it was stopped, the end is missing or it was rambling, so the
+        piece is said again in halves.
+        """
+        samples = np.concatenate([np.array(result.audio) for result in model.generate(text=piece, split_pattern=None)])
+        if samples.size < (STOPS_S - 0.5) * RATE:
+            return [trimmed(levelled(samples), RATE, piece)]
+        if tries == 1:
+            raise ValueError("Chatterbox couldn't finish saying that.")
+        halves = pieces(piece, lengths(piece)[-1] // 2 + 1) if " " in piece else [piece]
+        return [part for half in halves for part in say(half, tries - 1)]
+
     def create(text, voice, _speed):
         model._conds = voice_of(voice)
-        said = []
-        for piece in pieces(text):
-            samples = np.concatenate([np.array(result.audio) for result in model.generate(text=piece, split_pattern=None)])
-            said.append(trimmed(levelled(samples), RATE, piece))
-        return np.concatenate(said), RATE
+        said = [part for piece in pieces(text) for part in say(piece)]
+        # Punctuation alone is a pause.
+        return np.concatenate(said) if said else np.zeros(int(END_S * RATE), dtype=np.float32), RATE
 
     create("Ready.", WARM_VOICE, 1.0)
     create("Here's a sentence about as long as the opening of a reply, so the first one isn't slow.", WARM_VOICE, 1.0)

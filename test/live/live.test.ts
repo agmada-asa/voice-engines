@@ -142,6 +142,15 @@ test("Chatterbox speaks what it's given in each voice, at one level and with the
       assert.ok(short.length / 48_000 < 1.5, "the silence around a short piece wasn't cut");
       for (const loud of loudness) assert.ok(loud > 0.055 && loud < 0.09, `loudness ${loud}`);
     }
+    // Numbers take far longer to say than they look, and the model stops at 32 s whether or not it has finished.
+    const readings = Array.from({ length: 24 }, (_, i) => (11 + ((i * 377) % 89) + i / 100).toFixed(2)).join(", ");
+    const list = pcmOf(await chatterbox.speak({ text: `The readings were ${readings}, and the last one is the highest.`, voice: "american" }));
+    const { text } = await recognizer.transcribe(mix(Math.ceil(list.length / 48_000) + 1, [[0.2, echoOf(list, 1, 0)]]), { language: "en" });
+    log(`${list.length / 48_000} s of readings: ${text}`);
+    assert.ok(list.length / 48_000 > 34, "the readings were cut off");
+    assert.match(text, /last one is the highest/i);
+    // Left to itself, the model makes up words for this.
+    assert.equal(level(pcmOf(await chatterbox.speak({ text: "...", voice: "young" }))) || 0, 0);
     await assert.rejects(chatterbox.speak({ text: "Hello.", voice: "../young" as "young" }), /no Chatterbox voice/);
   } finally {
     await chatterbox.stop();

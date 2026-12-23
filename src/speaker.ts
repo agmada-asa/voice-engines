@@ -9,15 +9,25 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { WORKERS } from "./files.ts";
-import { LineWorker, type Log } from "./line-worker.ts";
+import { LineWorker, WorkerError, type Log } from "./line-worker.ts";
+
+/** How long a piece may take, and how much longer for each of its characters. A long text in digits is the slowest. */
+const PIECE_MS = 120_000;
+const CHARACTER_MS = 100;
 
 export abstract class Speaker<Speech extends { text: string; voice: string }> {
+  private readonly name: string;
   private readonly worker: LineWorker;
+  /** Settles once everything asked for so far is done, so a piece's time starts when its turn comes. */
+  private turn: Promise<unknown> = Promise.resolve();
+  /** Counts the stops, so what was waiting for its turn at one doesn't start the model again. */
+  private stops = 0;
 
   /** Runs [script], in the workers folder, on [python] with [args]. [name] is for errors and the log. */
   protected constructor(name: string, { python, script, args, log, idleMs = 10 * 60_000 }: {
     python: string; script: string; args: string[]; log?: Log; idleMs?: number;
   }) {
+    this.name = name;
     this.worker = new LineWorker({
       name,
       spawn: () => spawn(python, ["-IB", join(WORKERS, script), ...args]),
@@ -39,7 +49,13 @@ export abstract class Speaker<Speech extends { text: string; voice: string }> {
 
   /** Speaks into [path], an absolute path, as a 24 kHz, 16-bit mono WAV. Rejects with a WorkerError if it can't. */
   async speakTo(path: string, speech: Speech): Promise<void> {
-    await this.worker.ask({ ...speech, path }, 120_000);
+    const asked = this.stops;
+    const done = this.turn.then(async () => {
+      if (this.stops !== asked) throw new WorkerError("stopped", `${this.name} was stopped.`);
+      await this.worker.ask({ ...speech, path }, PIECE_MS + speech.text.length * CHARACTER_MS);
+    });
+    this.turn = done.catch(() => {});
+    await done;
   }
 
   /** The speech as a 24 kHz, 16-bit mono WAV. */
@@ -54,11 +70,14 @@ export abstract class Speaker<Speech extends { text: string; voice: string }> {
     }
   }
 
+  /** Lets go of the model once it has said the piece it's on, for up to two seconds. Pieces still waiting are rejected. */
   stop(): Promise<void> {
+    this.stops++;
     return this.worker.stop();
   }
 
   killNow(): void {
+    this.stops++;
     this.worker.killNow();
   }
 }
