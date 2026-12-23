@@ -10,7 +10,8 @@ description: What voice-engines needs on each platform, how much it downloads an
 | --- | --- | --- |
 | Speech to text (`Recognizer`) | Yes | No |
 | Turn taking and echo (`Listener`) | Yes | No |
-| Text to speech (`Kokoro`) | Yes, on the GPU | Yes, on the CPU, but not tested there yet |
+| Quick text to speech (`Kokoro`) | Yes, on the GPU | Yes, on the CPU, but not tested there yet |
+| More lifelike text to speech (`Chatterbox`) | Yes, on the GPU | No |
 | Written text to spoken words (`voice-engines/text`) | Yes | Yes, and in browsers |
 
 **On Windows, voice-engines can talk but not listen.** The same goes for Linux and Intel Macs. Speech to text and turn taking use Apple's Neural Engine and MLX, which only Apple silicon Macs have.
@@ -25,7 +26,9 @@ import { Recognizer } from "voice-engines";
 if (!Recognizer.supported) hideMicrophone(); // still fine to use Kokoro
 ```
 
-If you use them anyway, `Recognizer` rejects with a `WorkerError` and `Listener` calls `failed`.
+`Chatterbox.supported` says the same for `Chatterbox`.
+
+If you use them anyway, `Recognizer` and `Chatterbox` reject with a `WorkerError` and `Listener` calls `failed`.
 
 ## What it needs
 
@@ -44,6 +47,7 @@ Models download the first time they're used, and work offline after that.
 | Whisper large-v3-turbo | 1.6 GB | The Hugging Face cache |
 | Kokoro on a GPU | About 340 MB | The Hugging Face cache |
 | Kokoro on a CPU | About 350 MB | The shared folder |
+| Chatterbox Turbo | About 710 MB | The Hugging Face cache |
 
 The shared folder is used by every app that has voice-engines, so a model is only downloaded once:
 
@@ -55,4 +59,4 @@ Set `VOICE_ENGINES_DIR` to keep it somewhere else. `dataDir()` returns the folde
 
 ## Removing it
 
-Delete the shared folder to remove its models. Whisper and Kokoro are in `~/.cache/huggingface/hub`, which other tools may use too.
+Delete the shared folder to remove its models. Whisper, Kokoro and Chatterbox are in `~/.cache/huggingface/hub`, which other tools may use too.

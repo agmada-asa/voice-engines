@@ -1,11 +1,11 @@
 ---
 name: voice-engines
-description: Use when writing or changing code that uses the voice-engines npm package for local speech to text, turn taking, echo handling or text to speech in a Node app, or when adding it to a project. Covers setup, the Recognizer, Listener and Kokoro classes, audio formats, failures and the mistakes that are easy to make.
+description: Use when writing or changing code that uses the voice-engines npm package for local speech to text, turn taking, echo handling or text to speech in a Node app, or when adding it to a project. Covers setup, the Recognizer, Listener, Kokoro and Chatterbox classes, audio formats, failures and the mistakes that are easy to make.
 ---
 
 # voice-engines
 
-voice-engines runs speech models on the user's own machine from a Node app: `Recognizer` (speech to text), `Listener` (who's talking and when they've finished) and `Kokoro` (text to speech). `voice-engines/text` turns written notation into spoken words.
+voice-engines runs speech models on the user's own machine from a Node app: `Recognizer` (speech to text), `Listener` (who's talking and when they've finished) `Kokoro` (quick text to speech) and `Chatterbox` (slower and more lifelike, with the same methods). `voice-engines/text` turns written notation into spoken words.
 
 ## Where the docs are
 
@@ -18,7 +18,7 @@ Read these before guessing at an API. Prefer the copy in `node_modules`, which m
 
 ## Adding it to a project
 
-Follow https://voice-engines.allenasa.com/guide/agent-setup.md (also `docs/guide/agent-setup.md` in the package). In short: Node 22+, ESM only, server-side only; `npm install voice-engines`; a Python 3.10 to 3.13 environment with its `requirements.txt` installed. `Recognizer` and `Listener` only work on an Apple silicon Mac. On Windows, Linux and Intel Macs only `Kokoro` and `voice-engines/text` run, and `Kokoro` hasn't been tested there yet.
+Follow https://voice-engines.allenasa.com/guide/agent-setup.md (also `docs/guide/agent-setup.md` in the package). In short: Node 22+, ESM only, server-side only; `npm install voice-engines`; a Python 3.10 to 3.13 environment with its `requirements.txt` installed. `Recognizer`, `Listener` and `Chatterbox` only work on an Apple silicon Mac. On Windows, Linux and Intel Macs only `Kokoro` and `voice-engines/text` run, and `Kokoro` hasn't been tested there yet.
 
 Leave these to the person, and ask:
 
@@ -56,9 +56,9 @@ const listener = new Listener({
 
 ## Rules that are easy to get wrong
 
-- **Audio in is raw 16 kHz, 16-bit mono. Kokoro's audio out is 24 kHz.** `pcmOf(wav)` removes a WAV header and doesn't resample. `listener.reply()` takes the 24 kHz samples as they are.
+- **Audio in is raw 16 kHz, 16-bit mono. Speech out is 24 kHz.** `pcmOf(wav)` removes a WAV header and doesn't resample. `listener.reply()` takes the 24 kHz samples as they are.
 - **Keep one `Recognizer` and one `Kokoro`** for the app's lifetime, and one `Listener` per conversation. Call `listener.close()` when it ends.
-- **Check `Recognizer.supported`** before using `Recognizer` or `Listener` in an app that also runs on Windows, Linux or Intel Macs.
+- **Check `Recognizer.supported`** before using `Recognizer` or `Listener`, and `Chatterbox.supported` before `Chatterbox`, in an app that also runs on Windows, Linux or Intel Macs.
 - **On Windows the environment's Python is `venv/Scripts/python.exe`**, not `venv/bin/python3`.
 - **Call `endTurn()` after every `over` and `aside`.**
 - **Echo needs telling.** If the reply plays through a speaker, call `says`, `reply`, `playing` and `quiet`, and drop a turn when `echoed(text, from)` is true. Also ask the browser for `echoCancellation: true`.
@@ -66,7 +66,7 @@ const listener = new Listener({
 - **`from` is in samples, not seconds**, counted from the listener's first audio.
 - **`speech` can come up to 0.9 s late** while a reply plays. Keep the last couple of seconds of audio.
 - **Speak long replies a sentence at a time**, and don't add gaps between pieces.
-- **Run text through `pronounce(spokenProse(text))`** before Kokoro, with Markdown already removed. Never show the result of `pronounce`.
+- **Run text through `pronounce(spokenProse(text))`** before Kokoro, with Markdown already removed. Never show the result of `pronounce`. For Chatterbox, use `spokenProse(text)` alone: `pronounce`'s respellings are Kokoro's, and Chatterbox misreads some.
 - **Never log what people say.** The library's own `log` doesn't.
 - **Branch on `WorkerError.kind`** (`missing`, `loading`, `timeout`, `stopped`, `failed`), not on messages.
 - **Parakeet Ultra's licence asks for credit** in an app that uses `Recognizer`.

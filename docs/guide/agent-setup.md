@@ -35,6 +35,7 @@ Work through these steps in order. Stop and ask the person where a step says so:
 | The app should | Use | Downloads |
 | --- | --- | --- |
 | Read text aloud | `Kokoro` | About 350 MB |
+| Read text aloud, sounding more like a person, on Apple silicon Macs | `Chatterbox` | About 710 MB |
 | Write down recordings or dictation | `Recognizer` | About 2.2 GB |
 | Hold a spoken conversation | `Recognizer`, `Listener` and `Kokoro` | About 2.6 GB |
 

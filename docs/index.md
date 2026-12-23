@@ -47,7 +47,7 @@ highlights:
     link: /guide/echo
   - icon: audio-lines
     title: A natural voice
-    details: Kokoro speaks each piece of a reply, with the silence around it cut so that pieces play as one reading.
+    details: Kokoro is quick and Chatterbox is more lifelike. The silence around each piece of a reply is cut so that they play as one reading.
     link: /guide/text-to-speech
   - icon: case-sensitive
     title: Says what you mean

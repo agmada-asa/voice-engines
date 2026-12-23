@@ -1,9 +1,6 @@
 """Kokoro text to speech, kept loaded between requests.
 
-src/kokoro.ts starts it and exchanges one JSON object per line. A request has an "id", the "text", a "voice", an
-optional "speed" (1 by default) and the absolute "path" to write the speech to, as a 24 kHz, 16-bit mono WAV. The reply
-is the "id", with an "error" if it failed. The first line out is {"ready": true, "engine": "mlx" | "onnx"} once the
-model has spoken once, or {"ready": false, "error"}. It exits when its input closes.
+src/kokoro.ts starts it, and workers/speaking.py says what goes back and forth. Its engine is "mlx" or "onnx".
 
 Kokoro runs on the GPU through MLX (mlx-audio) on an Apple silicon Mac that has it, about three times faster than on
 the CPU. Otherwise it runs on the CPU through kokoro-onnx, whose model files are downloaded into argv[1] if they aren't
@@ -11,17 +8,15 @@ there. argv[2] is the voice to warm up in and argv[3] the CPU threads the ONNX e
 """
 
 import contextlib
-import json
 import os
 import platform
 import shutil
 import sys
 import urllib.request
-import wave
 
 # Started with -I, Python leaves the script's own folder off the import path.
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from voice_common import leave_with_parent, offline_first, read_utf8, retry_online  # noqa: E402
+from voice_common import leave_with_parent, offline_first, read_utf8  # noqa: E402
 
 FILES = sys.argv[1]
 WARM_VOICE = sys.argv[2]
@@ -35,37 +30,12 @@ for variable in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "
     os.environ[variable] = THREADS
 
 import numpy as np  # noqa: E402
+from speaking import serve  # noqa: E402
 
 MLX_MODEL = "mlx-community/Kokoro-82M-bf16"
 RELEASE = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.1"
 ONNX_FILES = ("kokoro-v1.0.onnx", "voices-v1.0.bin")
 RATE = 24_000
-
-# Quieter than this is silence at the edges of the speech.
-QUIET = 0.01
-# Silence kept before the first word, and after the last: a full stop's pause after a sentence, a comma's after a
-# clause. Kokoro on MLX leaves about 0.3 s before and 0.5 s after, so pieces played back to back had 0.8 s breaks.
-LEAD_S = 0.05
-END_S = 0.25
-CLAUSE_S = 0.12
-FADE_S = 0.005
-
-
-def trimmed(samples, rate, text):
-    """[samples] with the silence at either end cut to a natural pause, faded so the cut doesn't click."""
-    loud = np.flatnonzero(np.abs(samples) >= QUIET)
-    if loud.size == 0:
-        return samples
-    tail = END_S if text.rstrip()[-1:] in ".!?\"')”’" else CLAUSE_S
-    start = max(0, loud[0] - int(LEAD_S * rate))
-    end = min(samples.size, loud[-1] + 1 + int(tail * rate))
-    out = np.array(samples[start:end], dtype=np.float32)
-    fade = min(int(FADE_S * rate), out.size // 2)
-    if fade:
-        ramp = np.linspace(0, 1, fade, dtype=np.float32)
-        out[:fade] *= ramp
-        out[-fade:] *= ramp[::-1]
-    return out
 
 
 def british(voice):
@@ -151,54 +121,4 @@ def importable(name):
     return importlib.util.find_spec(name) is not None
 
 
-def write(path, samples, rate):
-    """Writes [samples] to [path] as a 16-bit mono WAV, renamed into place so nobody reads half of one."""
-    pcm = (np.clip(samples, -1, 1) * 32767).astype("<i2")
-    partial = f"{path}.part"
-    with wave.open(partial, "wb") as out:
-        out.setnchannels(1)
-        out.setsampwidth(2)
-        out.setframerate(rate)
-        out.writeframes(pcm.tobytes())
-    os.replace(partial, path)
-
-
-def answer(create, request):
-    """Speaks one [request] into its file."""
-    text, voice, path = request["text"], request["voice"], request["path"]
-    if not text.strip():
-        raise ValueError("There's nothing to say.")
-    if not os.path.isabs(path):
-        raise ValueError("The audio path must be absolute.")
-    samples, rate = create(text, voice, float(request.get("speed", 1.0)))
-    write(path, trimmed(np.asarray(samples), rate, text), rate)
-
-
-def main():
-    """Loads Kokoro, says so, then answers each line in order."""
-    # Libraries print to stdout as they load; only protocol lines may go there.
-    protocol = sys.stdout
-
-    def send(message):
-        print(json.dumps(message), file=protocol, flush=True)
-
-    with contextlib.redirect_stdout(sys.stderr):
-        try:
-            try:
-                engine, create = load()
-            except Exception as error:  # noqa: BLE001 - anything missing from the cache shows up here
-                retry_online(error)
-        except Exception as error:  # noqa: BLE001
-            send({"ready": False, "error": str(error)})
-            return
-        send({"ready": True, "engine": engine})
-        for line in sys.stdin:
-            request = json.loads(line)
-            try:
-                answer(create, request)
-                send({"id": request.get("id")})
-            except Exception as error:  # noqa: BLE001 - one bad piece mustn't stop the worker
-                send({"id": request.get("id"), "error": str(error)})
-
-
-main()
+serve(load)
