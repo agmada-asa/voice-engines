@@ -85,6 +85,8 @@ export class Ultra {
     if (!Ultra.supported) return Promise.resolve(false);
     this.installing ??= (async () => {
       const at = this.places();
+      // Asked first: without the tools, xcrun puts up a window offering to install them, after a 600 MB download.
+      if (!existsSync(at.worker)) await run("xcode-select", ["-p"]);
       await madeOnce(at.model, downloadModel);
       await madeOnce(at.worker, build);
       return true;

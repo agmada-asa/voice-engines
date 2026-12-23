@@ -77,7 +77,7 @@ export class SpeechGate {
 
   constructor(on: GateEvents, options: GateOptions = {}) {
     this.on = on;
-    this.options = { threshold: 0.5, maxSilenceMs: 1400, waitMs: 900, ...options };
+    this.options = { threshold: options.threshold ?? 0.5, maxSilenceMs: options.maxSilenceMs ?? 1400, waitMs: options.waitMs ?? 900 };
   }
 
   /** Counts [bytes] of 16-bit mic audio, passed to the worker too. */

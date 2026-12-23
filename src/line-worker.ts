@@ -72,7 +72,8 @@ export class LineWorker {
   private restUntil = 0;
 
   constructor(options: LineWorkerOptions) {
-    this.options = { restMs: 0, graceMs: 2_000, log: () => {}, ...options };
+    // Not spread over the defaults: an option passed on as undefined would replace its default with nothing.
+    this.options = { ...options, restMs: options.restMs ?? 0, graceMs: options.graceMs ?? 2_000, log: options.log ?? (() => {}) };
   }
 
   /** Whether the model is loaded and taking requests. */

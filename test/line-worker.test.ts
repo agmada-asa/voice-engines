@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { test } from "node:test";
 import { setTimeout as wait } from "node:timers/promises";
+import { Kokoro } from "../src/kokoro.ts";
 import { LineWorker, WorkerError, type LineWorkerOptions } from "../src/line-worker.ts";
 
 /**
@@ -87,6 +88,12 @@ test("someone in a hurry gives up on a slow load, which carries on for the next"
 test("a program that isn't there is missing, not broken", async () => {
   const { line } = worker({ spawn: () => spawn("/nowhere/python3") });
   await assert.rejects(line.warm(), kind("missing"));
+});
+
+test("Kokoro without its Python fails the request, not the app, when it was given no log", async () => {
+  // A throw while handling the failed start would be uncaught, and end this process.
+  const kokoro = new Kokoro({ python: "/nowhere/python3" });
+  await assert.rejects(kokoro.warm(), kind("missing"));
 });
 
 test("closes when idle, but never under a request", async (t) => {
