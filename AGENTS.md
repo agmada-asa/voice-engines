@@ -1,0 +1,33 @@
+# Working on voice-engines
+
+A TypeScript library (Node 22+, ESM only) that runs local speech models in long-lived worker processes. Pre-1.0, and not published yet. The [README](README.md) says what it does and needs.
+
+## Layout
+
+- `src/line-worker.ts`: one worker process and its life: start, requests by id, deadlines, idle shutdown, restart. Knows nothing about speech.
+- `src/recognizer.ts`: which recogniser writes the words, over `src/ultra.ts` (Parakeet Ultra: download, build, run) and `src/whisper.ts`.
+- `src/listener.ts`: one conversation's listening worker. `src/gate.ts` decides what its events mean, and `src/other-voices.ts` tracks which audio wasn't the caller's.
+- `src/kokoro.ts`: text to speech. `src/text.ts`: written text into spoken words; no Node imports, since browsers use it.
+- `src/files.ts`: where models and built workers live, and downloads.
+- `workers/`: the processes. `ears_worker.py` listens, `whisper_worker.py` and `kokoro_worker.py` run models, `ultra-worker/` is Swift. Each file's header is its protocol: change both sides together.
+
+## Commands
+
+```sh
+npm test            # no models needed
+npm run typecheck
+npm run build
+VOICE_ENGINES_PYTHON=… npm run test:live   # real models, about 25 s once they're downloaded
+```
+
+Run `npm test` and `npm run typecheck` before every commit, and the live tests for any change to a worker, the gate or the recogniser.
+
+## Rules
+
+- **The numbers in `ears_worker.py` were measured**, and its comments say on what. Change one only with a new measurement, and update the comment.
+- **Never log anyone's words**, only what went wrong.
+- **Audio on disk is private and brief**: a 0600 file in a private folder, removed as soon as it's been read.
+- **Changing how Kokoro sounds bumps `KOKORO_VERSION`**, so hosts don't replay speech cached before it.
+- **Changing the Swift worker rebuilds it on every user's Mac**, because its file name is a hash of its sources. Comment-only edits count.
+- Leave queueing, caching, prompts and interface copy to the host.
+- Write docs and comments in plain English. The README moves with the code.
