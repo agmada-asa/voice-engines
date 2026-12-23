@@ -1,0 +1,88 @@
+Head: 2b25213
+30 study passages per voice, spoken with Chatterbox and written back down by Recognizer. Both ran at once, so the times are slower than usual.
+
+== young
+loaded in 5527 ms
+0 0.63s for 0.8s ok
+1 0.45s for 0.5s ok
+2 0.62s for 0.7s ok
+3 0.60s for 0.6s ok
+4 0.59s for 0.9s ok
+5 0.59s for 0.9s ok
+6 0.86s for 1.5s ok
+7 0.86s for 1.8s ok
+8 1.04s for 2.1s ok
+9 0.85s for 1.8s ok
+10 2.20s for 4.8s ok
+11 1.76s for 4.7s ok
+12 1.82s for 4.6s ok
+13 2.62s for 7.0s DIFF 3/16
+   said:  So x squared plus 5x plus 6 = 0 gives x = minus 2 or x = minus 3.
+   heard: So x squared plus 5x plus 6 equals 0 gives x equals minus 2 or x equals minus 3.
+14 2.13s for 5.6s ok
+15 1.87s for 4.9s ok
+16 1.70s for 4.2s ok
+17 1.47s for 3.3s ok
+18 1.74s for 4.4s ok
+19 1.96s for 5.2s ok
+20 1.88s for 4.7s ok
+21 3.84s for 10.3s DIFF 3/21
+   said:  If P(A) is 0.3 and P(B) is 0.5, and they're independent, both happen with probability 0.15.
+   heard: If PIA is 0.3 and PIS B is 0.5 and they're independent, both happen with probability 0.15.
+22 3.11s for 7.8s ok
+23 2.83s for 7.5s ok
+24 3.04s for 8.2s DIFF 1/22
+   said:  Normalisation removes repeated data. In third normal form, every column depends on the key, the whole key, and nothing but the key.
+   heard: Normalization removes repeated data. In third normal form, every column depends on the key, the whole key, and nothing but the key.
+25 3.32s for 9.0s ok
+26 3.73s for 9.9s DIFF 1/27
+   said:  Here's the trick. Sort the edges by weight, take the lightest one that doesn't make a cycle, and repeat until every vertex is connected. That's Kruskal's algorithm.
+   heard: Here's the trick. Sort the edges by weight, take the lightest one that doesn't make a cycle, and repeat until every vertex is connected. That's Kriskl's algorithm.
+27 3.29s for 8.5s ok
+28 6.99s for 18.9s ok
+29 9.06s for 23.4s ok
+young word differences 8 of 465
+
+== american
+loaded in 5439 ms
+0 0.63s for 0.7s ok
+1 0.64s for 0.7s ok
+2 0.75s for 0.7s ok
+3 0.58s for 0.6s ok
+4 0.62s for 0.9s ok
+5 0.66s for 0.9s ok
+6 0.84s for 1.6s ok
+7 0.88s for 1.6s ok
+8 0.92s for 1.6s ok
+9 0.92s for 1.7s ok
+10 2.36s for 5.3s ok
+11 1.78s for 4.3s ok
+12 1.65s for 3.8s ok
+13 2.92s for 7.4s DIFF 3/16
+   said:  So x squared plus 5x plus 6 = 0 gives x = minus 2 or x = minus 3.
+   heard: So x squared plus 5x plus 6 equals 0 gives x equals minus 2 or x equals minus 3.
+14 2.08s for 5.2s ok
+15 2.07s for 5.3s ok
+16 1.76s for 4.4s ok
+17 1.52s for 3.4s ok
+18 1.59s for 3.8s ok
+19 2.44s for 6.4s ok
+20 1.57s for 3.7s ok
+21 4.43s for 11.6s DIFF 4/21
+   said:  If P(A) is 0.3 and P(B) is 0.5, and they're independent, both happen with probability 0.15.
+   heard: If PA is 0.3 and PAB is 0.5, and they're independent, both happen with probability 0.15.
+22 3.34s for 8.7s ok
+23 2.72s for 7.1s ok
+24 3.27s for 8.6s DIFF 1/22
+   said:  Normalisation removes repeated data. In third normal form, every column depends on the key, the whole key, and nothing but the key.
+   heard: Normalization removes repeated data. In third normal form every column depends on the key, the whole key and nothing but the key.
+25 3.62s for 9.8s ok
+26 4.04s for 10.7s DIFF 1/27
+   said:  Here's the trick. Sort the edges by weight, take the lightest one that doesn't make a cycle, and repeat until every vertex is connected. That's Kruskal's algorithm.
+   heard: Here's the trick. Sort the edges by weight. Take the lightest one that doesn't make a cycle and repeat until every vertex is connected. That's Krusko's algorithm.
+27 3.58s for 9.6s ok
+28 7.37s for 19.2s ok
+29 8.61s for 24.9s DIFF 1/77
+   said:  Think of a hash table as a wall of numbered lockers. The hash function tells you which locker to open, so you never search the wall. If two people are sent to the same locker, they share it, and you look through what's inside. As long as few people share, finding something takes about the same time however many lockers there are. Once the wall gets crowded, though, you build a bigger one and move everything across.
+   heard: Think of a hash table as a wall of numbered lockers. The hash function tells you which locker to open, so you never search the wall. If two people are sent to the same locker, they share it, and you look through what's inside. As long as few people share, finding something takes about the same time however many lockers there are. Once the wall gets crowded though, you build the bigger one and move everything across.
+american word differences 10 of 465

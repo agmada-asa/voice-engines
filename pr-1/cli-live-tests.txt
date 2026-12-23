@@ -1,0 +1,36 @@
+Head: 2b25213
+
+
+
+  72 ms: A transport layer moves data between processes, while a network layer moves packets between hosts across networks.
+✔ Kokoro speaks a sentence that the recogniser reads back (3683.469292ms)
+  young: 0.69425 s and 18.164166666666667 s, loudness 0.071 and 0.069: A transport layer moves data between processes, while a network layer moves packets between hosts across networks. A transport layer moves data between processes, while a network layer moves packets between hosts across networks. It ends here, after minus three seconds.
+  american: 0.70925 s and 16.357666666666667 s, loudness 0.071 and 0.07: A transport layer moves data between processes, while a network layer moves packets between hosts across networks. A transport layer moves data between processes, while a network layer moves packets between hosts across networks. It ends here, after minus three seconds.
+  50.82545833333333 s of readings: The readings were 11.00, 53.02, 74.0c, 95.04, 27.05, 48.06, 69.07, 90.0 cent, 64.11, 85.10, 64.10, 64.10, 38.14, 59.16, 80.16, 12.17, 33.1e, 50. 54.19, 75.20, 96.120, 49.26, 49.23, and the last one is the highest.
+✔ Chatterbox speaks what it's given in each voice, at one level and with the silence cut (30484.751834ms)
+  66 ms: What's the difference between a transport layer and a network layer?
+  45 ms: Wait, stop.
+  54 ms: Is a semaphore the same thing as a mutex?
+✔ sentences are written down right (3650.858084ms)
+  no echo: [{"what":"speech","at":3.16},{"what":"pause","at":3.48},{"what":"speech","at":3.68},{"what":"pause","at":4.12},{"what":"speech","at":4.4},{"what":"pause","at":5.52},{"what":"over","at":6.16}]
+  echo 0.5/60: [{"what":"aside","at":0.84}]
+▶ listening while a reply plays
+  ✔ an echo at 0.5 of the reply's level, 60 ms late, isn't the caller (12225.261042ms)
+  late audio: [{"what":"aside","at":1.32}]
+  echo 0.12/180: [{"what":"aside","at":0.96}]
+  ✔ an echo at 0.12 of the reply's level, 180 ms late, isn't the caller (12220.393209ms)
+  echo 0.3/400: [{"what":"aside","at":1.24}]
+  ✔ an echo at 0.3 of the reply's level, 400 ms late, isn't the caller (12216.191834ms)
+  ✔ an echo whose audio comes after it started playing isn't the caller (12203.613291ms)
+  cut in: [{"what":"aside","at":0.88},{"what":"speech","at":3.2},{"what":"pause","at":4},{"what":"speech","at":4.16},{"what":"pause","at":6.04},{"what":"over","at":6.04}]
+  ✔ the caller cutting in over the echo is heard, and takes the turn (12205.575292ms)
+  ✔ the caller cutting in with no echo at all is heard (9501.036708ms)
+✔ listening while a reply plays (12241.329542ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 50924.905458

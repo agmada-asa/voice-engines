@@ -1,0 +1,11 @@
+supported true voices young, american
+first load, with the download: 20.7 s
+young 980 ms for 3.4 s
+american 982 ms for 3.4 s
+empty text: WorkerError failed - There's nothing to say.
+unknown voice: WorkerError failed - There's no Chatterbox voice called af_heart.
+path as a voice: WorkerError failed - There's no Chatterbox voice called ../../etc.
+three at once: 3
+after stop, loaded: false
+spoke again after a stop in 3924 ms
+no Python: missing - Chatterbox isn't installed.
