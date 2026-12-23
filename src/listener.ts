@@ -14,6 +14,8 @@ import { dataDir, download, WORKERS } from "./files.ts";
 import { SpeechGate, type EarsEvent, type GateEvents, type GateOptions } from "./gate.ts";
 import { WorkerError, type Log } from "./line-worker.ts";
 import type { CleanAudio } from "./other-voices.ts";
+import { RATE } from "./recognizer.ts";
+import { ReplyWords } from "./reply-words.ts";
 
 /** The models it listens with, downloaded once: about 11 MB. */
 const MODELS = [
@@ -50,6 +52,9 @@ export class Listener {
   /** Turns ended so far. The worker stamps its events with it, so one already on its way about an old turn is dropped. */
   private turns = 0;
   private stderr = "";
+  private readonly words = new ReplyWords();
+  /** Samples of mic audio so far. */
+  private samples = 0;
 
   constructor({ python, dir = join(dataDir(), "listening"), on, log = () => {}, ...gate }: ListenerOptions) {
     this.gate = new SpeechGate(on, gate);
@@ -81,6 +86,7 @@ export class Listener {
 
   /** Mic audio: raw 16 kHz, 16-bit mono, in order. */
   audio(pcm: Buffer): void {
+    this.samples += pcm.length / 2;
     this.gate.audio(pcm.length);
     this.send({ pcm: pcm.toString("base64") });
   }
@@ -96,8 +102,22 @@ export class Listener {
     return this.gate.clean(audio, from);
   }
 
+  /** Piece [id] of the reply will say [text]. Pass it as soon as it's known, for `echoed`. */
+  says(id: number, text: string): void {
+    this.words.says(id, text);
+  }
+
+  /**
+   * Whether [heard], written down from audio starting at mic sample [from], is only the reply coming back. For echo
+   * too damaged to tell by its sound, as when playback has just started. Needs `says` and `playing`.
+   */
+  echoed(heard: string, from: number): boolean {
+    return this.words.heard(heard, from / RATE, this.samples / RATE);
+  }
+
   /** Piece [id] of the reply, before it plays: raw 24 kHz, 16-bit mono. Ids go up through the conversation. */
   reply(id: number, pcm: Buffer): void {
+    this.words.lasts(id, pcm.length / 2 / 24_000);
     this.send({ reply: pcm.toString("base64"), id });
   }
 
@@ -106,11 +126,13 @@ export class Listener {
    * `reply`: the audio is lined up from here when it comes, and speech meanwhile waits for it (up to 2 s).
    */
   playing(id: number): void {
+    this.words.playing(id, this.samples / RATE);
     this.send({ playing: id });
   }
 
   /** The client stopped playing the reply before its end. */
   quiet(): void {
+    this.words.quiet(this.samples / RATE);
     this.send({ quiet: true });
   }
 

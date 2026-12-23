@@ -7,6 +7,7 @@ A TypeScript library (Node 22+, ESM only) that runs local speech models in long-
 - `src/line-worker.ts`: one worker process and its life: start, requests by id, deadlines, idle shutdown, restart. Knows nothing about speech.
 - `src/recognizer.ts`: which recogniser writes the words, over `src/ultra.ts` (Parakeet Ultra: download, build, run) and `src/whisper.ts`.
 - `src/listener.ts`: one conversation's listening worker. `src/gate.ts` decides what its events mean, and `src/other-voices.ts` tracks which audio wasn't the caller's.
+- `src/reply-words.ts`: telling echo by its words, for what the worker can't tell by its sound.
 - `src/kokoro.ts`: text to speech. `src/text.ts`: written text into spoken words; no Node imports, since browsers use it.
 - `src/files.ts`: where models and built workers live, and downloads.
 - `workers/`: the processes. `ears_worker.py` listens, `whisper_worker.py` and `kokoro_worker.py` run models, `ultra-worker/` is Swift. Each file's header is its protocol: change both sides together.
