@@ -1,5 +1,5 @@
 import { fileURLToPath } from "node:url";
-import { defineConfig } from "vitepress";
+import { defineConfig, type HeadConfig } from "vitepress";
 import llmstxt, { copyOrDownloadAsMarkdownButtons } from "vitepress-plugin-llms";
 import { rewriteMarkdownLinks } from "./markdown-links";
 
@@ -20,6 +20,26 @@ export default defineConfig({
     ["meta", { name: "theme-color", media: "(prefers-color-scheme: light)", content: "#f3f0e8" }],
     ["meta", { name: "theme-color", media: "(prefers-color-scheme: dark)", content: "#0d0c0a" }],
   ],
+  // Link previews for chat apps and social sites: one picture (public/og.png), each page's own title and description.
+  transformHead({ page, title, description }) {
+    const home = page === "index.md";
+    const openGraph = {
+      "og:type": "website",
+      "og:site_name": "voice-engines",
+      "og:url": `https://voice-engines.allenasa.com/${home ? "" : page.replace(/\.md$/, "")}`,
+      "og:title": home ? "voice-engines · Local speech for your app" : title,
+      "og:description": home ? "Speech to text, turn taking and text to speech for Node apps, on your own machine." : description,
+      "og:image": "https://voice-engines.allenasa.com/og.png",
+      "og:image:type": "image/png",
+      "og:image:width": "1200",
+      "og:image:height": "630",
+      "og:image:alt": "voice-engines: Local speech for your app, with a microphone, a waveform, an ear and a speaker.",
+    };
+    return [
+      ...Object.entries(openGraph).map(([property, content]): HeadConfig => ["meta", { property, content }]),
+      ["meta", { name: "twitter:card", content: "summary_large_image" }],
+    ];
+  },
   markdown: {
     config(md) {
       md.use(copyOrDownloadAsMarkdownButtons, { showDownload: false });
