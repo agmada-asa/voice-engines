@@ -1,26 +1,5 @@
 ---
 layout: home
-head:
-  - - meta
-    - { property: "og:type", content: "website" }
-  - - meta
-    - { property: "og:url", content: "https://voice-engines.allenasa.com/" }
-  - - meta
-    - { property: "og:title", content: "voice-engines · Local speech for your app" }
-  - - meta
-    - { property: "og:description", content: "Speech to text, turn taking and text to speech for Node apps, on your own machine." }
-  - - meta
-    - { property: "og:image", content: "https://voice-engines.allenasa.com/og.png" }
-  - - meta
-    - { property: "og:image:type", content: "image/png" }
-  - - meta
-    - { property: "og:image:width", content: "1200" }
-  - - meta
-    - { property: "og:image:height", content: "630" }
-  - - meta
-    - { property: "og:image:alt", content: "voice-engines: Local speech for your app, with a microphone, a waveform, an ear and a speaker." }
-  - - meta
-    - { name: "twitter:card", content: "summary_large_image" }
 hero:
   text: Local speech for your app
   tagline: Write down what people say, know when they've finished, and talk back. Every model runs on your own machine.
