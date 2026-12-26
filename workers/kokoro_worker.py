@@ -14,6 +14,7 @@ import os
 import platform
 import shutil
 import sys
+import time
 import urllib.error
 import urllib.request
 
@@ -69,31 +70,42 @@ def load_mlx():
 @contextlib.contextmanager
 def fetching(name):
     """
-    Waits for any other process fetching [name] into FILES to finish or quit, then keeps others waiting. The system
-    lets go of the lock when the process that has it ends, however it ends. (The empty .lock file stays.)
+    Waits for any other process fetching [name] into FILES to finish or quit, then keeps others waiting. Gives False if
+    the drive has no locks, as some network ones don't. The system lets go of the lock when the process that has it
+    ends, however it ends. (The empty .lock file stays.)
     """
-    lock = os.open(os.path.join(FILES, f"{name}.lock"), os.O_RDONLY | os.O_CREAT, 0o644)
+    path = os.path.join(FILES, f"{name}.lock")
     try:
-        if os.name == "nt":
-            import msvcrt
-
-            while True:
-                try:
-                    msvcrt.locking(lock, msvcrt.LK_LOCK, 1)
-                    break
-                except OSError as error:
-                    # It only waits ten seconds at a time.
-                    if error.errno != errno.EDEADLOCK:
-                        raise
-        else:
-            import fcntl
-
-            # Some network drives have no locks. The hash still catches two processes writing at once.
-            with contextlib.suppress(OSError):
-                fcntl.flock(lock, fcntl.LOCK_EX)
-        yield
+        lock = os.open(path, os.O_RDWR | os.O_CREAT, 0o644)
+    except PermissionError:
+        # Made by another user, and enough to lock on most drives.
+        lock = os.open(path, os.O_RDONLY)
+    try:
+        yield locked(lock)
     finally:
         os.close(lock)
+
+
+def locked(lock):
+    """Locks the open file [lock], waiting for whoever has it. False if it can't be locked at all."""
+    if os.name == "nt":
+        import msvcrt
+
+        while True:
+            try:
+                msvcrt.locking(lock, msvcrt.LK_NBLCK, 1)
+                return True
+            except OSError as error:
+                if error.errno != errno.EACCES:
+                    return False
+                time.sleep(0.5)
+    import fcntl
+
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        return True
+    except OSError:
+        return False
 
 
 def ask(name, had):
@@ -126,34 +138,55 @@ def download(name):
     """
     size, sha256 = ONNX_FILES[name]
     target = os.path.join(FILES, name)
-    partial = f"{target}.download"
     os.makedirs(FILES, exist_ok=True)
-    with fetching(name):
+    with fetching(name) as alone:
         # Another process may have fetched it while this one waited.
         kept = size_of(target)
         if kept == size:
             return
+        # With no lock, others may be fetching it too, so this one's is its own and isn't kept.
+        partial = f"{target}.download" if alone else f"{target}.{os.getpid()}.download"
         # One this process can't add to, such as after a run with sudo.
         if os.path.exists(partial) and not os.access(partial, os.R_OK | os.W_OK):
             os.remove(partial)
         try:
-            # What's there may be the start of it. If it isn't, the hash is wrong and it's left as it was.
-            if size_of(partial) < kept < size:
+            if size_of(partial) < kept:
+                if not starts(name, target, kept):
+                    raise OSError(f"{target} isn't the start of the file expected")
                 shutil.copyfile(target, partial)
+            carried_on = size_of(partial) > 0
             receive(name, partial, size)
+            if carried_on and digest(partial) != sha256:
+                # What was there may be what's wrong.
+                os.remove(partial)
+                receive(name, partial, size)
+            if digest(partial) != sha256:
+                os.remove(partial)
+                raise OSError(f"{name} isn't the file expected")
+            os.replace(partial, target)
         except OSError as error:
-            if error.errno == errno.ENOSPC:
+            if not alone or error.errno == errno.ENOSPC:
                 with contextlib.suppress(FileNotFoundError):
                     os.remove(partial)
             raise
-        digest = hashlib.sha256()
-        with open(partial, "rb") as whole:
-            while chunk := whole.read(1 << 20):
-                digest.update(chunk)
-        if digest.hexdigest() != sha256:
-            os.remove(partial)
-            raise OSError(f"{name} isn't the file expected")
-        os.replace(partial, target)
+
+
+def starts(name, path, size):
+    """Whether the file at [path], which is [size] bytes, looks like the start of [name]: its end is the same there."""
+    reply, start = ask(name, max(0, size - 4096))
+    with reply, open(path, "rb") as file:
+        file.seek(start)
+        part = file.read(4096)
+        return reply.read(len(part)) == part
+
+
+def digest(path):
+    """The SHA-256 of the file at [path], as hex."""
+    hashed = hashlib.sha256()
+    with open(path, "rb") as file:
+        while chunk := file.read(1 << 20):
+            hashed.update(chunk)
+    return hashed.hexdigest()
 
 
 def receive(name, partial, size):

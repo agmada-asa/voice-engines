@@ -97,7 +97,7 @@ async function claim(target: string): Promise<string> {
 }
 
 /**
- * How long a download may go without receiving anything, how many tries in a row may get nowhere, the wait after the
+ * How long a download may stop for once it has started, how many tries in a row may get nowhere, the wait after the
  * first, and how many bytes count as getting somewhere.
  */
 const PATIENCE = { stallMs: 30_000, tries: 3, waitMs: 1_000, enough: 1_000_000 };
@@ -151,11 +151,11 @@ export function download(url: string, path: string, expected: { size?: number; s
 
 /**
  * Adds the rest of [url], which is [size] bytes if that's known, to [partial], which has the first [had]. Rejects if
- * nothing comes for [stallMs].
+ * it stops for [stallMs] partway.
  */
 async function receive(url: string, partial: string, had: number, size: number | undefined, stallMs: number): Promise<void> {
   const stalled = new AbortController();
-  const timer = setTimeout(() => stalled.abort(new Error(`${url} stopped sending`)), stallMs);
+  let timer: NodeJS.Timeout | undefined;
   // Not compressed, or the range would be of the compressed file.
   const ask = (from: number) => fetch(url, { signal: stalled.signal, headers: from ? { range: `bytes=${from}-`, "accept-encoding": "identity" } : {} });
   // Worth another try: it's busy or broken, or wants us to slow down. Anything else it would only say again.
@@ -181,6 +181,8 @@ async function receive(url: string, partial: string, had: number, size: number |
       await reply.body.cancel();
       throw new Error(`${url} sent ${length} bytes, not ${size - from}`);
     }
+    // Only from here: a proxy that checks the whole file first can take minutes to answer, and fetch has its own limit.
+    timer = setTimeout(() => stalled.abort(new Error(`${url} stopped sending`)), stallMs);
     // What's here already is passed over if it's sent again, so what has arrived never gets smaller.
     let skip = had - from;
     const file = createWriteStream(partial, { flags: "a" });
@@ -189,7 +191,7 @@ async function receive(url: string, partial: string, had: number, size: number |
         Readable.fromWeb(reply.body as ReadableStream),
         async function* (chunks: AsyncIterable<Uint8Array>) {
           for await (const chunk of chunks) {
-            timer.refresh();
+            timer?.refresh();
             if (chunk.length > skip) yield chunk.subarray(skip);
             skip = Math.max(0, skip - chunk.length);
           }
@@ -208,13 +210,16 @@ async function receive(url: string, partial: string, had: number, size: number |
 /**
  * Makes [target], a file or folder, with [make], which gets a private path to make it at. Renamed into place, so
  * nobody sees half of it, and another process that got there first is left to win. If it fails or the app quits, what
- * was made is there for the next [make] to carry on from.
+ * was made is there for the next [make] to carry on from, unless the disk is full.
  */
 export function madeOnce(target: string, make: (partial: string) => Promise<void>): Promise<void> {
   return shared(target, async () => {
     if (existsSync(target)) return;
     const partial = await claim(target);
-    await make(partial);
+    await make(partial).catch(async (error: NodeJS.ErrnoException) => {
+      if (error.code === "ENOSPC") await rm(partial, { recursive: true, force: true });
+      throw error;
+    });
     await rename(partial, target).catch(async (error) => {
       if (!existsSync(target)) throw error;
       await rm(partial, { recursive: true, force: true });

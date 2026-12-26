@@ -8,6 +8,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, afterEach, before, beforeEach, test } from "node:test";
+import { setTimeout as wait } from "node:timers/promises";
 import { download, madeOnce, tidy, WORKERS } from "../src/files.ts";
 
 const FILE = randomBytes(1_000_000);
@@ -17,7 +18,7 @@ const QUICK = { stallMs: 300, tries: 3, waitMs: 5, enough: 50_000 };
 const DEAD = Number(execFileSync(process.execPath, ["-p", "process.pid"], { encoding: "utf8" }));
 
 /** What the server does next: how much of each reply it sends before the connection drops or goes quiet. */
-let plan: { send?: number; quiet?: boolean; status?: number; ranges?: boolean; page?: string }[] = [];
+let plan: { send?: number; quiet?: boolean; status?: number; ranges?: boolean; page?: string; after?: number }[] = [];
 /** What it answers a request for part of the file with, if not that part. */
 let refusal: number | undefined;
 let requests: string[] = [];
@@ -28,9 +29,10 @@ let folder: string;
 let path: string;
 
 before(async () => {
-  server = createServer((request, reply) => {
-    const { send, quiet, status, ranges = true, page } = plan.shift() ?? {};
+  server = createServer(async (request, reply) => {
+    const { send, quiet, status, ranges = true, page, after: delay } = plan.shift() ?? {};
     requests.push(request.headers.range ?? "whole");
+    if (delay) await wait(delay);
     if (status) return void reply.writeHead(status).end();
     if (page) return void reply.writeHead(200, { "content-length": page.length }).end(page);
     if (refusal && request.headers.range) return void reply.writeHead(refusal).end();
@@ -81,6 +83,13 @@ test("a download that stops sending is dropped, and carries on", async () => {
   await download(url, path, EXPECTED, QUICK);
   whole();
   assert.equal(sent, FILE.length);
+});
+
+test("a server that's slow to answer is waited for", async () => {
+  plan = [{ after: QUICK.stallMs * 2 }];
+  await download(url, path, EXPECTED, QUICK);
+  whole();
+  assert.equal(requests.length, 1);
 });
 
 test("what arrived before a failure is used the next time it's asked for", async () => {
@@ -220,6 +229,17 @@ test("a folder that couldn't be finished is carried on from, in this process or 
   assert.deepEqual(readdirSync(folder), ["model"]);
 });
 
+test("a full disk is given its space back", async () => {
+  const target = join(folder, "model");
+  const full = madeOnce(target, async (partial) => {
+    mkdirSync(partial);
+    writeFileSync(join(partial, "part"), "finished");
+    throw Object.assign(new Error("no space left"), { code: "ENOSPC" });
+  });
+  await assert.rejects(full, /no space left/);
+  assert.deepEqual(readdirSync(folder), []);
+});
+
 test("tidying removes only what processes that have gone left", async () => {
   for (const name of [`model.${DEAD}.partial`, `model.${process.ppid}.partial`, `other.${DEAD}.partial`]) mkdirSync(join(folder, name));
   await tidy(join(folder, "model"));
@@ -287,7 +307,7 @@ test("Kokoro's CPU model is downloaded whatever is in the way", python, async ()
   for (const wrong of [Buffer.alloc(700_000), Buffer.alloc(1_100_000)]) {
     rmSync(path);
     writeFileSync(partial, wrong);
-    assert.equal(await kokoro("attempt(); attempt()"), "model.bin isn't the file expected\nwhole");
+    assert.equal(await kokoro("attempt(); attempt()"), "whole\nwhole");
   }
   rmSync(path);
   writeFileSync(partial, "someone else's", { mode: 0o400 });
@@ -298,6 +318,22 @@ test("two processes wanting Kokoro's CPU model download it once", python, async 
   assert.deepEqual(await Promise.all([kokoro("attempt()"), kokoro("attempt()"), kokoro("attempt()")]), ["whole", "whole", "whole"]);
   whole(LOCK);
   assert.equal(sent, FILE.length);
+});
+
+test("Kokoro's CPU model is downloaded where files can't be locked", { skip: python.skip || process.platform === "win32" }, async () => {
+  const unlockable = `
+import fcntl
+def flock(*_):
+    raise OSError(45, "no locks here")
+fcntl.flock = flock
+attempt()
+`;
+  assert.deepEqual(await Promise.all([kokoro(unlockable), kokoro(unlockable)]), ["whole", "whole"]);
+  whole(LOCK);
+  rmSync(path);
+  plan = [{ send: 950_000 }];
+  assert.match(await kokoro(unlockable), /didn't download whole/);
+  assert.deepEqual(readdirSync(folder), [LOCK]);
 });
 
 test("a Kokoro CPU model an older version cut short is finished, and someone's own is left alone", python, async () => {
@@ -318,10 +354,13 @@ except ValueError as error:
   writeFileSync(path, FILE.subarray(0, 900_000));
   assert.equal(await kokoro(load), "speaks");
   whole(LOCK);
-  assert.equal(sent, 100_000);
+  // A look at whether it's the same up to there, then the rest.
+  assert.deepEqual(requests, ["bytes=895904-", "bytes=900000-"]);
+  requests = [];
   const own = Buffer.alloc(800_000, 7);
   writeFileSync(path, own);
   assert.equal(await kokoro(load), "can't read it");
   assert.ok(readFileSync(path).equals(own));
+  assert.equal(requests.length, 1, "the rest was fetched for a file that isn't the start of it");
   assert.deepEqual(readdirSync(folder).sort(), ["model.bin", LOCK]);
 });
