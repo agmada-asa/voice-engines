@@ -11,7 +11,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { copyFile, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { dataDir, download, madeOnce, WORKERS } from "./files.ts";
+import { dataDir, digest, download, madeOnce, tidy, WORKERS } from "./files.ts";
 import { LineWorker, WorkerError, type Log } from "./line-worker.ts";
 import type { Heard, HearOptions, Segment } from "./recognizer.ts";
 
@@ -51,6 +51,8 @@ export class Ultra {
       spawn: () => {
         const at = this.places();
         if (!existsSync(at.worker) || !existsSync(at.model)) throw new WorkerError("missing", "Parakeet Ultra isn't installed.");
+        // Up to 600 MB for each time an app quit during the download, and nothing else would look for it now.
+        void Promise.all([tidy(at.model), tidy(at.worker)]).catch(() => {});
         return spawn(at.worker, [at.model]);
       },
       loadMs: LOAD_MS,
@@ -77,8 +79,8 @@ export class Ultra {
 
   /**
    * Downloads the model (about 600 MB) and builds the worker if this version's aren't there yet. Takes minutes the
-   * first time and only a moment after. False, with the reason logged, if it can't be done; asking again later tries
-   * again.
+   * first time and only a moment after. False, with the reason logged, if it can't be done; asking again later carries
+   * on from what had downloaded.
    */
   install(): Promise<boolean> {
     if (this.installed) return Promise.resolve(true);
@@ -151,7 +153,10 @@ async function build(target: string): Promise<void> {
   }
 }
 
-/** Downloads the model into the folder [target], checking every file's size, and its hash where the repo gives one. */
+/**
+ * Downloads the model into the folder [target], checking every file's size, and its hash where the repo gives one.
+ * What an earlier try left there is kept.
+ */
 async function downloadModel(target: string): Promise<void> {
   const listing = await fetch(`https://huggingface.co/api/models/${REPO}/tree/${REVISION}?recursive=true`);
   if (!listing.ok) throw new Error(`couldn't list the model: HTTP ${listing.status}`);
@@ -159,7 +164,10 @@ async function downloadModel(target: string): Promise<void> {
     .filter((file) => file.type === "file" && PARTS.test(file.path) && !file.path.split("/").includes(".."));
   if (!files.some((file) => file.path.startsWith("Encoder"))) throw new Error("the model's files aren't where they were");
   for (const file of files) {
-    await download(`https://huggingface.co/${REPO}/resolve/${REVISION}/${file.path}`, join(target, file.path), { size: file.size, sha256: file.lfs?.oid });
+    const path = join(target, file.path);
+    // Whole from a try that didn't finish. Hashed again, since a crash can lose what was written.
+    if (file.lfs && existsSync(path) && (await digest(path).catch(() => "")) === file.lfs.oid) continue;
+    await download(`https://huggingface.co/${REPO}/resolve/${REVISION}/${file.path}`, path, { size: file.size, sha256: file.lfs?.oid });
   }
 }
 
