@@ -21,7 +21,7 @@ Audio is raw 16 kHz, 16-bit mono samples, with no WAV header. `pcmOf(wav)` takes
 
 **Parakeet Ultra** goes first. It runs on the Neural Engine and writes down a sentence in about 0.05 seconds.
 
-**Whisper large-v3-turbo** is slower, at around 0.7 seconds, but better with unusual names, and it knows about a hundred languages. It takes up to about 2.5 GB of memory while it's loaded. It takes over when:
+**Whisper large-v3-turbo** is slower, at around 0.7 seconds, but better with unusual names, and it knows about a hundred languages. It takes about 2.5 GB of memory while it's loaded, and 3 GB during a long recording. It takes over when:
 
 - Parakeet Ultra isn't sure of its words, or heard none
 - it heard a single word that isn't an everyday one such as "stop" or "yes"

@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { setTimeout as wait } from "node:timers/promises";
-import { Chatterbox, CHATTERBOX_VOICES, installListener, Kokoro, Listener, pcmOf, Recognizer, Ultra, Whisper } from "../../src/index.ts";
+import { Chatterbox, CHATTERBOX_VOICES, installListener, Kokoro, Listener, pcmOf, Recognizer, Ultra, Whisper, type HearOptions } from "../../src/index.ts";
 
 const python = process.env.VOICE_ENGINES_PYTHON ?? "python3";
 const folder = mkdtempSync(join(tmpdir(), "voice-engines-live-"));
@@ -189,6 +189,21 @@ test("Whisper finds the language itself, and times each word", async () => {
       assert.equal(words.map(({ text }) => text).join("").trim(), heard.text);
       words.forEach((word, i) => assert.ok(word.end >= word.start && word.start >= (words[i - 1]?.start ?? 0), "the words are out of order"));
     }
+    // Encoding the audio takes most of the time, and it should be done once. When the language and the word times each
+    // did it again, this took nearly three times as long as the words alone.
+    writeFileSync(path, say("What's the difference between a transport layer and a network layer?"));
+    const quickest = async (options: HearOptions) => {
+      const times: number[] = [];
+      for (let i = 0; i < 3; i++) {
+        const began = performance.now();
+        await whisper.hear(path, options, 60_000);
+        times.push(performance.now() - began);
+      }
+      return Math.min(...times);
+    };
+    const [alone, everything] = [await quickest({ language: "en" }), await quickest({ segments: true })];
+    log(`${Math.round(alone)} ms for the words, ${Math.round(everything)} ms with the language and word times`);
+    assert.ok(everything < alone * 2, "the audio was encoded more than once");
     // Nothing from the last request is left in the next one's words.
     writeFileSync(path, say("Wait, stop.", "Samantha"));
     assert.match((await whisper.hear(path, { fast: true }, 60_000)).text, /^wait,? stop\W*$/i);

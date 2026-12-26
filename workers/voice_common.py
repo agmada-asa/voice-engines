@@ -31,8 +31,8 @@ def read_utf8():
 def cap_spare_memory(megabytes):
     """
     Lets MLX keep up to this many [megabytes] it has finished with. It keeps freed buffers to use again, with next to
-    no limit of its own: Whisper held 4.2 GB of them after a ten-minute recording for as long as the process lived, and
-    a few sentences took Kokoro and Chatterbox to between 5 and 8 GB. Call it before loading the model.
+    no limit of its own: after 83 clips and a few long recordings Whisper held 4.2 GB of them, for as long as
+    the process lived, and speaking took Kokoro and Chatterbox to between 5 and 8 GB. Call it before loading the model.
     """
     import mlx.core as mx
 

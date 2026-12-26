@@ -28,7 +28,7 @@ import mlx.nn as nn  # noqa: E402
 import mlx_whisper  # noqa: E402
 import numpy as np  # noqa: E402
 from mlx.utils import tree_flatten  # noqa: E402
-from mlx_whisper.audio import N_FRAMES, N_SAMPLES, log_mel_spectrogram, pad_or_trim  # noqa: E402
+from mlx_whisper.audio import N_FRAMES, N_SAMPLES, SAMPLE_RATE, log_mel_spectrogram, pad_or_trim  # noqa: E402
 
 # The module, not the function the package exports under the same name: it holds the loaded model.
 ModelHolder = importlib.import_module("mlx_whisper.transcribe").ModelHolder
@@ -80,9 +80,11 @@ def language_of(audio):
     """
     The language of [audio], or None to leave it to mlx-whisper: for one longer than a window, which it already hears
     in the window it writes down. For a shorter one it pads the audio differently each time, so encodes it twice.
+    Under a second it's left too: of 50 cuts of 0.2 and 0.5 s, padding them this way got 2 languages wrong that
+    mlx-whisper had right, and none of 25 cuts of 1 s.
     """
     model = ModelHolder.get_model(MODEL, mx.float16)
-    if len(audio) > N_SAMPLES or not model.is_multilingual:
+    if not SAMPLE_RATE <= len(audio) <= N_SAMPLES or not model.is_multilingual:
         return None
     # The same as mlx-whisper's transcribe makes for the words.
     heard = log_mel_spectrogram(audio, n_mels=model.dims.n_mels, padding=N_SAMPLES)[:-N_FRAMES]
