@@ -31,26 +31,34 @@ const RAISED: Record<string, string> = {
   "⁰": "0", "¹": "1", "²": "2", "³": "3", "⁴": "4", "⁵": "5", "⁶": "6", "⁷": "7", "⁸": "8", "⁹": "9", "⁻": "-", "ⁿ": "n",
 };
 
-/** Symbols Kokoro skips or names literally, and what a reader would say. */
+/**
+ * [sign], a pattern, with any space before it. Looked for only where a run of space begins, or right by the sign for
+ * what an earlier match left of one: trying from every space of a long run takes time that grows with its square.
+ */
+const spaced = (sign: string, { before = "", after = "" } = {}) =>
+  new RegExp(`(?:(?<!\\s)|(?=\\s?(?:${sign}))${before && `|(?<=${before}\\s)`})${before && `(?<!${before})`}\\s*(?:${sign})${after}`, "g");
+
+/** Symbols Kokoro skips or names literally, and what a reader would say. `(?<!\s)` is for the same reason as `spaced`. */
 const SYMBOLS: [RegExp, string][] = [
-  [/\s*(?:→|⟶|->)\s*/g, " to "],
-  [/\s*(?:⇒|=>)\s*/g, " implies "],
-  [/\s*⇔\s*/g, " if and only if "],
-  [/\s+∈\s+/g, " is in "],
-  [/\s+(?:<=|≤)\s+/g, " is less than or equal to "],
-  [/\s+(?:>=|≥)\s+/g, " is greater than or equal to "],
-  [/\s+(?:!=|≠)\s+/g, " is not equal to "],
-  [/\s+<\s+/g, " is less than "],
-  [/\s+>\s+/g, " is greater than "],
+  [spaced("→|⟶|->", { after: "\\s*" }), " to "],
+  [spaced("⇒|=>", { after: "\\s*" }), " implies "],
+  [spaced("⇔", { after: "\\s*" }), " if and only if "],
+  [/(?<!\s)\s+∈\s+/g, " is in "],
+  [/(?<!\s)\s+(?:<=|≤)\s+/g, " is less than or equal to "],
+  [/(?<!\s)\s+(?:>=|≥)\s+/g, " is greater than or equal to "],
+  [/(?<!\s)\s+(?:!=|≠)\s+/g, " is not equal to "],
+  [/(?<!\s)\s+<\s+/g, " is less than "],
+  [/(?<!\s)\s+>\s+/g, " is greater than "],
   [/~\s?(?=\d)/g, "about "],
   [/≈\s?/g, "about "],
-  [/\s*°C\b/g, " degrees Celsius"],
-  [/\s*°F\b/g, " degrees Fahrenheit"],
-  [/\s*°/g, " degrees"],
-  [/(?<!&)\s*&\s*(?!&)/g, " and "],
+  [spaced("°C\\b"), " degrees Celsius"],
+  [spaced("°F\\b"), " degrees Fahrenheit"],
+  [spaced("°"), " degrees"],
+  [spaced("&", { before: "&", after: "\\s*(?!&)" }), " and "],
   // A dash between words is a pause. Beside a number or a lone letter it may be a minus that MINUSES wasn't sure of.
-  [/\s*—\s*|(?<=\p{L}{2}|["'”’)\]])\s+[-–]\s+(?=\p{L}{2}|["'“‘([])/gu, ", "],
-  [/(?<!\+)\s*\+\s*(?=\d)/g, " plus "],
+  [spaced("—", { after: "\\s*" }), ", "],
+  [/(?<=\p{L}{2}|["'”’)\]])\s+[-–]\s+(?=\p{L}{2}|["'“‘([])/gu, ", "],
+  [spaced("\\+", { before: "\\+", after: "\\s*(?=\\d)" }), " plus "],
   [/(\d)\s?×\s?(?=\d)/g, "$1 by "],
   [/\be\.g\.(?=\s|,|$)/gi, "for example"],
   [/\bi\.e\.(?=\s|,|$)/gi, "that is"],
@@ -96,15 +104,18 @@ const MINUSES: [RegExp, string][] = (() => {
   const units = "km|cm|mm|m|kg|mg|g|ml|l|am|pm|mph|hours?|hrs?|minutes?|mins?|seconds?|ms|s|percent|miles?|days?|weeks?|months?|years?";
   // The end of a number with anything on it, such as "10%", "1st" or "5 km", after which "-20" ends a range.
   const amount = `(?<![\\p{L}\\p{N}])\\d(?:[\\p{L}\\p{N}.:%°/,]*[\\p{L}\\p{N}%°/])?(?:${gap}(?:${units}))?`;
+  // Each looks for the hyphen itself first. What comes before it can be a whole run of letters or digits, and reading
+  // back over one from every character of it takes time that grows with its square.
+  const spacedHyphen = `(?<!${gap})(?=${gap}+-${gap})`;
   return [
-    [new RegExp(`(?<=${before})${gap}+-${gap}+(?=${after})`, "gu"), " minus "],
-    [new RegExp(`(?<=${lone}[a-hs]${alone})${gap}+-${gap}+(?!${counted}|${alphabet})(?=${after})`, "gu"), " minus "],
-    [new RegExp(`(?<=${multiple})(?:(?=[^\\n]{0,60}${signs})|(?<=${signs}[^\\n]{0,60}))${gap}+-${gap}+(?=${after})`, "gu"), " minus "],
-    [new RegExp(`(?<=${number})${gap}+-${gap}+(?=[a-zα-ω]${alone}(?!${gap}\\p{L}{2})|\\d+(?:\\.\\d+)?${gap}*=)`, "gu"), " minus "],
-    [/\s+−\s+/g, " minus "],
-    [new RegExp(`(?<![\\p{L}\\p{N})\\]^_-]|[\\^_]\\{)(?<!${amount}${gap})(?<![)\\]]${gap})[-−](?=\\.?\\d)`, "gu"), "minus "],
+    [new RegExp(`${spacedHyphen}(?<=${before})${gap}+-${gap}+(?=${after})`, "gu"), " minus "],
+    [new RegExp(`${spacedHyphen}(?<=${lone}[a-hs]${alone})${gap}+-${gap}+(?!${counted}|${alphabet})(?=${after})`, "gu"), " minus "],
+    [new RegExp(`${spacedHyphen}(?<=${multiple})(?:(?=[^\\n]{0,60}${signs})|(?<=${signs}[^\\n]{0,60}))${gap}+-${gap}+(?=${after})`, "gu"), " minus "],
+    [new RegExp(`${spacedHyphen}(?<=${number})${gap}+-${gap}+(?=[a-zα-ω]${alone}(?!${gap}\\p{L}{2})|\\d+(?:\\.\\d+)?${gap}*=)`, "gu"), " minus "],
+    [/(?<!\s)\s+−\s+/g, " minus "],
+    [new RegExp(`(?=[-−]\\.?\\d)(?<![\\p{L}\\p{N})\\]^_-]|[\\^_]\\{)(?<!${amount}${gap})(?<![)\\]]${gap})[-−]`, "gu"), "minus "],
     // y = -x
-    [new RegExp(`(?<=[=<>≤≥≈]${gap}*)[-−](?=${after})`, "gu"), "minus "],
+    [new RegExp(`(?=[-−])(?<=[=<>≤≥≈]${gap}*)[-−](?=${after})`, "gu"), "minus "],
   ];
 })();
 
@@ -167,8 +178,9 @@ export function spokenProse(text: string, { power = simplePower }: { power?: (ex
       return decade ? written : `${count} ${UNITS[unit][count === "1" ? 0 : 1]}`;
     })
     .replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻ⁿ]+/g, (raised) => `^{${[...raised].map((char) => RAISED[char]).join("")}}`)
-    // Powers written in prose, such as "x^2" or "10^{-3}". The whole of "x^23" is the exponent.
-    .replace(/([\p{L}\p{N})\]]+)\^(\{[^{}]*\}|-?[\p{L}\p{N}.]+)/gu, (written, base: string, exponent: string) => {
+    // Powers written in prose, such as "x^2" or "10^{-3}". The whole of "x^23" is the exponent. A base starts where its
+    // run does, or at a bracket straight after an exponent, so a long run with no power in it is only read once.
+    .replace(/(?:(?<![\p{L}\p{N})\]])|(?<=[\p{L}\p{N}])(?=[)\]]))([\p{L}\p{N})\]]+)\^(\{[^{}]*\}|-?[\p{L}\p{N}.]+)/gu, (written, base: string, exponent: string) => {
       const said = power(exponent.replace(/^\{|\}$/g, ""));
       return said ? `${base} ${said}` : written;
     })
@@ -186,8 +198,9 @@ export function placeName(text: string): string | undefined {
   const url = /^https?:\/\/([^/\s]+)(\/\S*)?$/i.exec(trimmed);
   let name: string | undefined;
   if (url) name = url[1].replace(/^www\./, "");
-  else if (/^(?:~|\.{0,2})\/\S+$/.test(trimmed) || /^\S+\/\S+\.\w{1,6}$/.test(trimmed)) {
-    name = trimmed.replace(/\/+$/, "").split("/").pop();
+  // A path, or something/like.this
+  else if (/^(?:~|\.{0,2})\/\S+$/.test(trimmed) || /^(?=\S+\.\w{1,6}$).[^/]*\/(?!\.\w{1,6}$)/.test(trimmed)) {
+    name = trimmed.replace(/(?<!\/)\/+$/, "").split("/").pop();
   }
   // Said as "spoken dot ts": a bare full stop would be a pause.
   return name?.replace(/(?<=\w)\.(?=\w)/g, " dot ") || undefined;

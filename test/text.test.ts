@@ -108,10 +108,33 @@ test("symbols in words, but only where they're symbols", () => says({
   "done ✅": "done ",
 }));
 
+test("symbols right after one another, and with odd spacing", () => says({
+  "a&&   & b": "a&&  and b",
+  "a&  & b": "a and  and b",
+  "a & && b": "a and  && b",
+  "2++  + 3": "2++  plus 3",
+  "a  →  b→c -> d": "a to b to c to d",
+  "20°  C and 5  °C": "20 degrees  C and 5 degrees Celsius",
+  "ab — - cd – ef": "ab, - cd, ef",
+  "x^2)^3": "x squared) cubed",
+}));
+
 test("a path or an address is its name", () => {
   assert.equal(spokenProse("see /var/log/app.txt now"), "see app dot txt now");
   assert.equal(placeName("https://www.example.com/a/b"), "example dot com");
+  assert.equal(placeName("src/b.ts"), "b dot ts");
+  assert.equal(placeName("/x//"), "x");
+  assert.equal(placeName("a/.ts"), undefined);
   assert.equal(placeName("just words"), undefined);
+});
+
+test("a long run of letters, digits or spaces doesn't hold up the page", () => {
+  const runs = ["機械学習は人工知能の一分野でありデータから規則を学ぶ技術です", "QWJjZGVG12", "3141592653", " ", "\n"].map((unit) => `’${unit.repeat(20_000 / unit.length)}b`);
+  const began = performance.now();
+  for (const run of runs) assert.equal(spokenProse(run), run);
+  placeName(runs[1]);
+  // It takes about 15 ms. When the time grew with the square of the length it was over a minute.
+  assert.ok(performance.now() - began < 3_000, `${Math.round(performance.now() - began)} ms`);
 });
 
 test("only whole words are respelt", () => {
