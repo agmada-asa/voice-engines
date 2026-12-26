@@ -4,12 +4,12 @@
  */
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { setTimeout as wait } from "node:timers/promises";
-import { Chatterbox, CHATTERBOX_VOICES, installListener, Kokoro, Listener, pcmOf, Recognizer, Ultra } from "../../src/index.ts";
+import { Chatterbox, CHATTERBOX_VOICES, installListener, Kokoro, Listener, pcmOf, Recognizer, Ultra, Whisper } from "../../src/index.ts";
 
 const python = process.env.VOICE_ENGINES_PYTHON ?? "python3";
 const folder = mkdtempSync(join(tmpdir(), "voice-engines-live-"));
@@ -168,6 +168,32 @@ test("sentences are written down right", async () => {
     const { text } = await recognizer.transcribe(pcm, { language: "en", fast: true });
     log(`${Date.now() - began} ms: ${text}`);
     assert.match(text, wanted);
+  }
+});
+
+test("Whisper finds the language itself, and times each word", async () => {
+  const whisper = new Whisper({ python, log });
+  const path = join(folder, "whisper.pcm");
+  try {
+    for (const [voice, spoken, language, wanted] of [
+      ["Daniel", "What's the difference between a transport layer and a network layer?", "en", /transport layer and a network layer/i],
+      ["Anna", "Kannst du mir bitte sagen, wie spät es ist?", "de", /wie spät es ist/i],
+    ] as const) {
+      writeFileSync(path, say(spoken, voice));
+      const began = Date.now();
+      const heard = await whisper.hear(path, { segments: true }, 60_000);
+      log(`${Date.now() - began} ms, ${heard.language}: ${heard.text}`);
+      assert.equal(heard.language, language);
+      assert.match(heard.text, wanted);
+      const words = heard.segments?.flatMap((segment) => segment.words ?? []) ?? [];
+      assert.equal(words.map(({ text }) => text).join("").trim(), heard.text);
+      words.forEach((word, i) => assert.ok(word.end >= word.start && word.start >= (words[i - 1]?.start ?? 0), "the words are out of order"));
+    }
+    // Nothing from the last request is left in the next one's words.
+    writeFileSync(path, say("Wait, stop.", "Samantha"));
+    assert.match((await whisper.hear(path, { fast: true }, 60_000)).text, /^wait,? stop\W*$/i);
+  } finally {
+    await whisper.stop();
   }
 });
 
