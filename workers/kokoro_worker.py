@@ -16,7 +16,7 @@ import urllib.request
 
 # Started with -I, Python leaves the script's own folder off the import path.
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from voice_common import leave_with_parent, offline_first, read_utf8  # noqa: E402
+from voice_common import cap_spare_memory, leave_with_parent, offline_first, read_utf8  # noqa: E402
 
 FILES = sys.argv[1]
 WARM_VOICE = sys.argv[2]
@@ -47,6 +47,8 @@ def load_mlx():
     """Kokoro on the GPU, as a function from text, voice and speed to samples and their rate."""
     from mlx_audio.tts.utils import load_model
 
+    # Measured to be within 1% of the speed with no limit.
+    cap_spare_memory(256)
     model = load_model(MLX_MODEL)
 
     def create(text, voice, speed):
@@ -104,13 +106,17 @@ def load_onnx():
 
 
 def load():
-    """The engine's name and its create function, after speaking once at two lengths: the first of each is slow."""
+    """
+    The engine's name and its create function, after speaking once: that's when the weights and English are read. On the
+    CPU it speaks at two lengths. On the GPU the second took 0.3 s of every start and made the first request no faster.
+    """
     engine, create = "onnx", None
     if platform.system() == "Darwin" and platform.machine() == "arm64" and importable("mlx_audio"):
         engine, create = "mlx", load_mlx()
     create = create or load_onnx()
     create("Ready.", WARM_VOICE, 1.0)
-    create("Here's a sentence about as long as the opening of a reply, so the first one isn't slow.", WARM_VOICE, 1.0)
+    if engine == "onnx":
+        create("Here's a sentence about as long as the opening of a reply, so the first one isn't slow.", WARM_VOICE, 1.0)
     return engine, create
 
 

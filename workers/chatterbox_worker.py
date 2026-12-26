@@ -17,7 +17,7 @@ from itertools import accumulate
 # Started with -I, Python leaves the script's own folder off the import path.
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from voice_common import leave_with_parent, offline_first, read_utf8  # noqa: E402
+from voice_common import cap_spare_memory, leave_with_parent, offline_first, read_utf8  # noqa: E402
 
 WARM_VOICE = sys.argv[1]
 
@@ -86,12 +86,17 @@ def levelled(samples):
 
 
 def load():
-    """The engine's name and its create function, after speaking once at two lengths: the first of each is slow."""
+    """
+    The engine's name and its create function, after speaking once: that's when the weights are read. A second, longer
+    piece took 1.3 s of every start and made the first request no faster.
+    """
     import mlx.core as mx
     from huggingface_hub import constants, snapshot_download
     from mlx_audio.tts.models.chatterbox_turbo.chatterbox_turbo import Conditionals, T3Cond
     from mlx_audio.tts.utils import load_model
 
+    # Measured to be as fast as with no limit.
+    cap_spare_memory(512)
     folder = snapshot_download(MODEL)
     # Loading would now fetch the model that makes voices.
     constants.HF_HUB_OFFLINE = True
@@ -135,7 +140,6 @@ def load():
         return np.concatenate(said) if said else np.zeros(int(END_S * RATE), dtype=np.float32), RATE
 
     create("Ready.", WARM_VOICE, 1.0)
-    create("Here's a sentence about as long as the opening of a reply, so the first one isn't slow.", WARM_VOICE, 1.0)
     return "mlx", create
 
 

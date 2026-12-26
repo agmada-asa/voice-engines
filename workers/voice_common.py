@@ -1,6 +1,6 @@
 """
-What the Python workers here share: leaving with their parent, reading requests as UTF-8, and loading cached models
-without the network.
+What the Python workers here share: leaving with their parent, reading requests as UTF-8, keeping memory down, and
+loading cached models without the network.
 """
 
 import os
@@ -26,6 +26,17 @@ def leave_with_parent():
 def read_utf8():
     """Reads requests as UTF-8, which Node writes. Windows would otherwise use its own encoding and garble "£"."""
     sys.stdin.reconfigure(encoding="utf-8")
+
+
+def cap_spare_memory(megabytes):
+    """
+    Lets MLX keep up to this many [megabytes] it has finished with. It keeps freed buffers to use again, with next to
+    no limit of its own: after 83 clips and a few long recordings Whisper held 4.2 GB of them, for as long as
+    the process lived, and speaking took Kokoro and Chatterbox to between 5 and 8 GB. Call it before loading the model.
+    """
+    import mlx.core as mx
+
+    mx.set_cache_limit(megabytes * 1024 * 1024)
 
 
 # Set on the second try, when the models weren't all in the local cache.

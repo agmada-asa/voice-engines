@@ -15,21 +15,46 @@ import sys
 
 # Started with -I, Python leaves the script's own folder off the import path.
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from voice_common import leave_with_parent, offline_first, read_utf8, retry_online  # noqa: E402
+from voice_common import cap_spare_memory, leave_with_parent, offline_first, read_utf8, retry_online  # noqa: E402
 
 leave_with_parent()
 read_utf8()
 offline_first()
+# Measured to be as fast as with no limit, on short clips and on two minutes. With none kept it's 7 to 13% slower.
+cap_spare_memory(512)
 
 import mlx.core as mx  # noqa: E402
+import mlx.nn as nn  # noqa: E402
 import mlx_whisper  # noqa: E402
 import numpy as np  # noqa: E402
 from mlx.utils import tree_flatten  # noqa: E402
+from mlx_whisper.audio import N_FRAMES, N_SAMPLES, SAMPLE_RATE, log_mel_spectrogram, pad_or_trim  # noqa: E402
 
 # The module, not the function the package exports under the same name: it holds the loaded model.
 ModelHolder = importlib.import_module("mlx_whisper.transcribe").ModelHolder
 
 MODEL = os.environ.get("VOICE_ENGINES_WHISPER_MODEL", "mlx-community/whisper-large-v3-turbo")
+
+
+class EncodeOnce(nn.Module):
+    """
+    Whisper's encoder, keeping its last output. Finding the language, each retry and the word times all work from the
+    same 30 s window, and mlx-whisper encodes it again for each: most of the time a short clip takes.
+    """
+
+    def __init__(self, encoder):
+        super().__init__()
+        self.encoder = encoder
+        self.forget()
+
+    def __call__(self, window):
+        if self._window is None or self._window.shape != window.shape or not mx.array_equal(self._window, window).item():
+            self._window, self._encoded = window, self.encoder(window)
+        return self._encoded
+
+    def forget(self):
+        """Lets go of what was heard. (A name with an underscore isn't counted as one of the model's weights.)"""
+        self._window = self._encoded = None
 
 
 def invented(segment):
@@ -46,14 +71,41 @@ def invented(segment):
 def load():
     """Loads the model and reads every weight once: ones that were swapped out would hold up the first words."""
     model = ModelHolder.get_model(MODEL, mx.float16)
+    if not isinstance(model.encoder, EncodeOnce):
+        model.encoder = EncodeOnce(model.encoder)
     mx.eval([weight.sum() for _, weight in tree_flatten(model.parameters())])
+
+
+def language_of(audio):
+    """
+    The language of [audio], or None to leave it to mlx-whisper: for one longer than a window, which it already hears
+    in the window it writes down. For a shorter one it pads the audio differently each time, so encodes it twice.
+    Under a second it's left too: of 50 cuts of 0.2 and 0.5 s, padding them this way got 2 languages wrong that
+    mlx-whisper had right, and none of 25 cuts of 1 s.
+    """
+    model = ModelHolder.get_model(MODEL, mx.float16)
+    if not SAMPLE_RATE <= len(audio) <= N_SAMPLES or not model.is_multilingual:
+        return None
+    # The same as mlx-whisper's transcribe makes for the words.
+    heard = log_mel_spectrogram(audio, n_mels=model.dims.n_mels, padding=N_SAMPLES)[:-N_FRAMES]
+    _, chances = model.detect_language(pad_or_trim(heard, N_FRAMES, axis=-2).astype(mx.float16))
+    return max(chances, key=chances.get)
 
 
 def hear(request):
     """The reply to one transcription [request], without its id."""
-    audio = request["path"]
+    try:
+        return transcribe(request)
+    finally:
+        ModelHolder.model.encoder.forget()
+
+
+def transcribe(request):
+    """The words in one [request], and their language."""
+    audio, language = request["path"], request.get("language")
     if request.get("pcm"):
         audio = np.fromfile(audio, dtype="<i2").astype(np.float32) / 32768
+        language = language or language_of(audio)
     # Whisper's retries at higher temperatures can take seconds and still come back with a loop.
     options = {"temperature": 0.0} if request.get("fast") else {}
     result = mlx_whisper.transcribe(
@@ -61,7 +113,7 @@ def hear(request):
         path_or_hf_repo=MODEL,
         initial_prompt=request.get("prompt") or None,
         condition_on_previous_text=False,
-        language=request.get("language"),
+        language=language,
         word_timestamps=bool(request.get("segments")),
         **options,
     )

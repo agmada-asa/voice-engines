@@ -25,6 +25,7 @@ They take about 40 seconds once the models are downloaded, and check that:
 
 - what Kokoro and Chatterbox speak is written back down correctly
 - short questions and commands are written down correctly
+- Whisper finds the language itself, and times each word
 - a reply's echo isn't taken for a person, at three loudnesses and delays, or when its audio comes late
 - someone cutting in is heard, with and without an echo
 
