@@ -8,11 +8,13 @@ there. argv[2] is the voice to warm up in and argv[3] the CPU threads the ONNX e
 """
 
 import contextlib
+import errno
 import hashlib
 import os
 import platform
-import re
+import shutil
 import sys
+import urllib.error
 import urllib.request
 
 # Started with -I, Python leaves the script's own folder off the import path.
@@ -64,30 +66,57 @@ def load_mlx():
     return create
 
 
-def gone(pid):
-    """Whether the process [pid] has exited. Never sure on Windows, where asking could stop it."""
-    if os.name == "nt":
-        return False
+@contextlib.contextmanager
+def fetching(name):
+    """
+    Waits for any other process fetching [name] into FILES to finish or quit, then keeps others waiting. The system
+    lets go of the lock when the process that has it ends, however it ends. (The empty .lock file stays.)
+    """
+    lock = os.open(os.path.join(FILES, f"{name}.lock"), os.O_RDONLY | os.O_CREAT, 0o644)
     try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return True
-    except PermissionError:
-        pass
-    return False
+        if os.name == "nt":
+            import msvcrt
+
+            while True:
+                try:
+                    msvcrt.locking(lock, msvcrt.LK_LOCK, 1)
+                    break
+                except OSError as error:
+                    # It only waits ten seconds at a time.
+                    if error.errno != errno.EDEADLOCK:
+                        raise
+        else:
+            import fcntl
+
+            # Some network drives have no locks. The hash still catches two processes writing at once.
+            with contextlib.suppress(OSError):
+                fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
+    finally:
+        os.close(lock)
 
 
-def claim(target):
-    """This process's partial of [target], carrying on from one left by a process that quit, if there is one."""
-    mine = f"{target}.{os.getpid()}.download"
-    for name in os.listdir(FILES):
-        pid = re.fullmatch(re.escape(os.path.basename(target)) + r"\.(\d+)\.download", name)
-        if not pid or not gone(int(pid[1])):
-            continue
-        with contextlib.suppress(FileNotFoundError):
-            left = os.path.join(FILES, name)
-            os.remove(left) if os.path.exists(mine) else os.rename(left, mine)
-    return mine
+def ask(name, had):
+    """The reply with the ONNX model file [name], from byte [had] on if the server will, and the byte it starts from."""
+    import ssl
+
+    import certifi
+
+    context = ssl.create_default_context(cafile=certifi.where())
+    if had:
+        request = urllib.request.Request(f"{RELEASE}/{name}", headers={"Range": f"bytes={had}-"})
+        try:
+            reply = urllib.request.urlopen(request, context=context, timeout=60)
+            if reply.status == 206 and reply.headers.get("Content-Range", "").startswith(f"bytes {had}-"):
+                return reply, had
+            if reply.status == 200:
+                return reply, 0
+            reply.close()
+        except urllib.error.HTTPError as error:
+            # Some proxies refuse to send part of a file but will send it whole.
+            if error.code >= 500 or error.code in (408, 429):
+                raise
+    return urllib.request.urlopen(f"{RELEASE}/{name}", context=context, timeout=60), 0
 
 
 def download(name):
@@ -95,35 +124,61 @@ def download(name):
     Fetches one ONNX model file into FILES, whole or not at all. What had arrived is kept if it fails or is stopped,
     and carried on from next time: a slow connection may need longer than a load is given.
     """
-    target = os.path.join(FILES, name)
-    import ssl
-
-    import certifi
-
     size, sha256 = ONNX_FILES[name]
+    target = os.path.join(FILES, name)
+    partial = f"{target}.download"
     os.makedirs(FILES, exist_ok=True)
-    partial = claim(target)
-    had = os.path.getsize(partial) if os.path.exists(partial) else 0
+    with fetching(name):
+        # Another process may have fetched it while this one waited.
+        kept = size_of(target)
+        if kept == size:
+            return
+        # One this process can't add to, such as after a run with sudo.
+        if os.path.exists(partial) and not os.access(partial, os.R_OK | os.W_OK):
+            os.remove(partial)
+        try:
+            # What's there may be the start of it. If it isn't, the hash is wrong and it's left as it was.
+            if size_of(partial) < kept < size:
+                shutil.copyfile(target, partial)
+            receive(name, partial, size)
+        except OSError as error:
+            if error.errno == errno.ENOSPC:
+                with contextlib.suppress(FileNotFoundError):
+                    os.remove(partial)
+            raise
+        digest = hashlib.sha256()
+        with open(partial, "rb") as whole:
+            while chunk := whole.read(1 << 20):
+                digest.update(chunk)
+        if digest.hexdigest() != sha256:
+            os.remove(partial)
+            raise OSError(f"{name} isn't the file expected")
+        os.replace(partial, target)
+
+
+def receive(name, partial, size):
+    """Adds the rest of the ONNX model file [name], which is [size] bytes, to [partial]."""
+    had = size_of(partial)
     if had < size:
-        request = urllib.request.Request(f"{RELEASE}/{name}", headers={"Range": f"bytes={had}-"} if had else {})
-        context = ssl.create_default_context(cafile=certifi.where())
-        with urllib.request.urlopen(request, context=context, timeout=60) as response:
-            # 206 is the rest of it; anything else is the whole file again. Unbuffered, so being killed loses nothing.
-            with open(partial, "ab" if response.status == 206 else "wb", buffering=0) as out:
-                while chunk := response.read1(1 << 20):
-                    out.write(chunk)
-        had = os.path.getsize(partial)
+        reply, start = ask(name, had)
+        # Unbuffered, so being killed loses nothing.
+        with reply, open(partial, "ab", buffering=0) as out:
+            length = reply.headers.get("Content-Length")
+            if length and start + int(length) != size:
+                raise OSError(f"{name} came as {length} bytes, not {size - start}")
+            # What's here already is passed over if it's sent again.
+            skip = had - start
+            while chunk := reply.read1(1 << 20):
+                out.write(chunk[skip:])
+                skip = max(0, skip - len(chunk))
     # A connection that closes early isn't an error to urllib.
-    if had < size:
-        raise OSError(f"{name} didn't download whole: {had} of {size} bytes")
-    digest = hashlib.sha256()
-    with open(partial, "rb") as whole:
-        while chunk := whole.read(1 << 20):
-            digest.update(chunk)
-    if digest.hexdigest() != sha256:
-        os.remove(partial)
-        raise OSError(f"{name} isn't the file expected")
-    os.replace(partial, target)
+    if size_of(partial) < size:
+        raise OSError(f"{name} didn't download whole: {size_of(partial)} of {size} bytes")
+
+
+def size_of(path):
+    """The size of the file at [path], or 0 if there isn't one."""
+    return os.path.getsize(path) if os.path.isfile(path) else 0
 
 
 def load_onnx():
@@ -131,22 +186,22 @@ def load_onnx():
     import onnxruntime as rt
     from kokoro_onnx import Kokoro
 
-    def size(name):
-        path = os.path.join(FILES, name)
-        return os.path.getsize(path) if os.path.isfile(path) else 0
-
     for name in ONNX_FILES:
-        if not size(name):
+        if not size_of(os.path.join(FILES, name)):
             download(name)
     try:
         return open_onnx(rt, Kokoro)
     except Exception:  # noqa: BLE001 - whatever a damaged file does to its reader
-        # Version 0.2.0 kept downloads that had been cut off.
-        short = [name for name, (whole, _) in ONNX_FILES.items() if size(name) < whole]
-        if not short:
+        # Version 0.2.0 kept downloads that had been cut off, so finish any that are the start of the real file. A
+        # short file that isn't, such as a smaller version of the model, is left alone.
+        finished = False
+        for name, (whole, _) in ONNX_FILES.items():
+            if size_of(os.path.join(FILES, name)) < whole:
+                with contextlib.suppress(OSError):
+                    download(name)
+                    finished = True
+        if not finished:
             raise
-        for name in short:
-            download(name)
         return open_onnx(rt, Kokoro)
 
 

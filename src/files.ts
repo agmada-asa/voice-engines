@@ -1,8 +1,8 @@
 /** Where the workers' sources and the models live, and fetching what isn't there yet. */
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { once } from "node:events";
-import { createReadStream, createWriteStream, existsSync } from "node:fs";
-import { mkdir, readdir, rename, rm, stat } from "node:fs/promises";
+import { constants, createReadStream, createWriteStream, existsSync } from "node:fs";
+import { access, mkdir, readdir, rename, rm, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { Readable } from "node:stream";
@@ -58,9 +58,12 @@ function running(pid: number): boolean {
   }
 }
 
-/** Where this process makes [target] before it's whole. */
+/** Tells this copy of the library from another in the same process, which would have the same pid. */
+const COPY = randomBytes(4).toString("hex");
+
+/** Where this copy of the library makes [target] before it's whole. */
 function partialOf(target: string): string {
-  return `${target}.${process.pid}.partial`;
+  return `${target}.${process.pid}-${COPY}.partial`;
 }
 
 /** What processes that quit partway left of [target]. */
@@ -69,64 +72,76 @@ async function abandoned(target: string): Promise<string[]> {
   const names = await readdir(dirname(target)).catch(() => []);
   return names
     .filter((name) => {
-      const pid = name.startsWith(start) ? /^(\d+)\.partial$/.exec(name.slice(start.length))?.[1] : undefined;
+      const pid = name.startsWith(start) ? /^(\d+)(?:-[0-9a-f]+)?\.partial$/.exec(name.slice(start.length))?.[1] : undefined;
       return pid !== undefined && !running(Number(pid));
     })
     .map((name) => join(dirname(target), name));
 }
 
-/** Removes what processes that quit partway left of [target]. */
+/** Removes what processes that quit partway left of [target], where it can. */
 export async function tidy(target: string): Promise<void> {
-  for (const left of await abandoned(target)) await rm(left, { recursive: true, force: true });
+  for (const left of await abandoned(target)) await rm(left, { recursive: true, force: true }).catch(() => {});
 }
 
-/** This process's partial of [target], carrying on from one that was abandoned if it has none of its own. */
+/** This copy's partial of [target], carrying on from one that was abandoned if it has none of its own. */
 async function claim(target: string): Promise<string> {
   await mkdir(dirname(target), { recursive: true });
   const mine = partialOf(target);
-  // A rename, so only one process gets it.
-  for (const left of await abandoned(target)) if (!existsSync(mine)) await rename(left, mine).catch(() => {});
+  for (const left of await abandoned(target)) {
+    if (existsSync(mine)) break;
+    // A rename, so only one process gets it. One that can't be added to, such as after a run with sudo, is no use.
+    await access(left, constants.W_OK).then(() => rename(left, mine)).catch(() => {});
+  }
   await tidy(target);
   return mine;
 }
 
-/** How long a download may go without receiving anything, how many tries in a row may get nowhere, and the wait after the first. */
-const PATIENCE = { stallMs: 30_000, tries: 3, waitMs: 1_000 };
+/**
+ * How long a download may go without receiving anything, how many tries in a row may get nowhere, the wait after the
+ * first, and how many bytes count as getting somewhere.
+ */
+const PATIENCE = { stallMs: 30_000, tries: 3, waitMs: 1_000, enough: 1_000_000 };
 
 /** A failure that trying again won't fix. */
 class Final extends Error {}
 
 /**
  * Downloads [url] to [path], checking its [size] and [sha256] when they're known. It tries again after a dropped or
- * stalled connection. With both known, it carries on from what had arrived, even after a failure or a restart of the
- * app: the hash is of the whole file, so a bad start is still caught. Otherwise a failure leaves nothing behind.
+ * stalled connection. With both known, what has arrived is kept and added to, even after a failure or a restart of
+ * the app, unless the disk is full: the hash is of the whole file, so a bad start is still caught. Otherwise a failure
+ * leaves nothing behind.
  */
 export function download(url: string, path: string, expected: { size?: number; sha256?: string } = {}, patience = PATIENCE): Promise<void> {
   return shared(path, async () => {
     const { size, sha256 } = expected;
-    const partial = await claim(path);
-    const arrived = () => stat(partial).then((file) => file.size, () => 0);
     const resumable = size !== undefined && sha256 !== undefined;
+    await mkdir(dirname(path), { recursive: true });
+    const partial = resumable ? await claim(path) : partialOf(path);
+    const arrived = () => stat(partial).then((file) => file.size, () => 0);
     if (!resumable || (await arrived()) > size) await rm(partial, { force: true });
-    // Whether some of it came from an earlier attempt, and may be what's wrong if the hash is.
-    let inherited = (await arrived()) > 0;
+    // How many replies the partial is made from. If it's several and the hash is wrong, one of them may be to blame.
+    let replies = (await arrived()) > 0 ? 1 : 0;
+    let afresh = false;
     for (let failures = 0; ; ) {
       const had = await arrived();
       try {
-        if (!resumable || had < size) await receive(url, partial, had, patience.stallMs);
+        if (!resumable || had < size) {
+          replies++;
+          await receive(url, partial, had, size, patience.stallMs);
+        }
         if (size !== undefined && (await arrived()) !== size) throw new Error(`${url} didn't download whole`);
         if (sha256 && (await digest(partial)) !== sha256) {
           await rm(partial, { force: true });
           const wrong = `${url} isn't the file expected`;
-          if (!inherited) throw new Final(wrong);
-          inherited = false;
+          if (afresh || replies < 2) throw new Final(wrong);
+          [afresh, replies] = [true, 0];
           throw new Error(wrong);
         }
         return await rename(partial, path);
       } catch (error) {
         const full = (error as NodeJS.ErrnoException).code === "ENOSPC";
         if (!resumable || full) await rm(partial, { force: true });
-        failures = (await arrived()) > had ? 0 : failures + 1;
+        failures = (await arrived()) - had >= patience.enough ? 0 : failures + 1;
         if (full || error instanceof Final || failures >= patience.tries) throw error;
         await wait(patience.waitMs * Math.max(1, failures));
       }
@@ -134,28 +149,49 @@ export function download(url: string, path: string, expected: { size?: number; s
   });
 }
 
-/** Adds what [url] sends to [partial], which has the first [had] bytes. Rejects if nothing comes for [stallMs]. */
-async function receive(url: string, partial: string, had: number, stallMs: number): Promise<void> {
+/**
+ * Adds the rest of [url], which is [size] bytes if that's known, to [partial], which has the first [had]. Rejects if
+ * nothing comes for [stallMs].
+ */
+async function receive(url: string, partial: string, had: number, size: number | undefined, stallMs: number): Promise<void> {
   const stalled = new AbortController();
   const timer = setTimeout(() => stalled.abort(new Error(`${url} stopped sending`)), stallMs);
+  // Not compressed, or the range would be of the compressed file.
+  const ask = (from: number) => fetch(url, { signal: stalled.signal, headers: from ? { range: `bytes=${from}-`, "accept-encoding": "identity" } : {} });
+  // Worth another try: it's busy or broken, or wants us to slow down. Anything else it would only say again.
+  const busy = (status: number) => status >= 500 || status === 429 || status === 408;
   try {
-    // Not compressed, or the range would be of the compressed file.
-    const reply = await fetch(url, { signal: stalled.signal, headers: had ? { range: `bytes=${had}-`, "accept-encoding": "identity" } : {} });
+    let from = had;
+    let reply = await ask(from);
+    const rest = reply.status === 206 && reply.headers.get("content-range")?.startsWith(`bytes ${from}-`);
+    if (from && !rest && !busy(reply.status)) {
+      from = 0;
+      // Some servers, and proxies on the way to them, refuse to send part of a file but will send it whole.
+      if (reply.status !== 200) {
+        await reply.body?.cancel();
+        reply = await ask(from);
+      }
+    }
     const failed = `Couldn't download ${url}: HTTP ${reply.status}`;
-    // Worth another try: it's busy or broken, or wants us to slow down. Anything else it would only say again.
-    if (reply.status >= 500 || reply.status === 429 || reply.status === 408) throw new Error(failed);
+    if (busy(reply.status)) throw new Error(failed);
     if (!reply.ok || !reply.body) throw new Final(failed);
-    // A server that doesn't do ranges sends the whole file again.
-    const more = reply.status === 206;
-    if (more && !reply.headers.get("content-range")?.startsWith(`bytes ${had}-`)) throw new Final(`${url} sent a different part than asked for`);
-    const file = createWriteStream(partial, { flags: more ? "a" : "w" });
+    // A sign-in page, say. (The length is of what's sent, so says nothing about a compressed file.)
+    const length = reply.headers.get("content-length");
+    if (size !== undefined && length && !reply.headers.has("content-encoding") && from + Number(length) !== size) {
+      await reply.body.cancel();
+      throw new Error(`${url} sent ${length} bytes, not ${size - from}`);
+    }
+    // What's here already is passed over if it's sent again, so what has arrived never gets smaller.
+    let skip = had - from;
+    const file = createWriteStream(partial, { flags: "a" });
     try {
       await pipeline(
         Readable.fromWeb(reply.body as ReadableStream),
         async function* (chunks: AsyncIterable<Uint8Array>) {
           for await (const chunk of chunks) {
             timer.refresh();
-            yield chunk;
+            if (chunk.length > skip) yield chunk.subarray(skip);
+            skip = Math.max(0, skip - chunk.length);
           }
         },
         file,

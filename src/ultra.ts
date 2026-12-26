@@ -166,7 +166,7 @@ async function downloadModel(target: string): Promise<void> {
   for (const file of files) {
     const path = join(target, file.path);
     // Whole from a try that didn't finish. Hashed again, since a crash can lose what was written.
-    if (file.lfs && existsSync(path) && (await digest(path)) === file.lfs.oid) continue;
+    if (file.lfs && existsSync(path) && (await digest(path).catch(() => "")) === file.lfs.oid) continue;
     await download(`https://huggingface.co/${REPO}/resolve/${REVISION}/${file.path}`, path, { size: file.size, sha256: file.lfs?.oid });
   }
 }
