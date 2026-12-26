@@ -17,7 +17,7 @@ from itertools import accumulate
 # Started with -I, Python leaves the script's own folder off the import path.
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from voice_common import leave_with_parent, offline_first, read_utf8  # noqa: E402
+from voice_common import cap_spare_memory, leave_with_parent, offline_first, read_utf8  # noqa: E402
 
 WARM_VOICE = sys.argv[1]
 
@@ -92,6 +92,8 @@ def load():
     from mlx_audio.tts.models.chatterbox_turbo.chatterbox_turbo import Conditionals, T3Cond
     from mlx_audio.tts.utils import load_model
 
+    # Measured to be as fast as with no limit.
+    cap_spare_memory(512)
     folder = snapshot_download(MODEL)
     # Loading would now fetch the model that makes voices.
     constants.HF_HUB_OFFLINE = True

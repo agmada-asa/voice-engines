@@ -16,7 +16,7 @@ import urllib.request
 
 # Started with -I, Python leaves the script's own folder off the import path.
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from voice_common import leave_with_parent, offline_first, read_utf8  # noqa: E402
+from voice_common import cap_spare_memory, leave_with_parent, offline_first, read_utf8  # noqa: E402
 
 FILES = sys.argv[1]
 WARM_VOICE = sys.argv[2]
@@ -47,6 +47,8 @@ def load_mlx():
     """Kokoro on the GPU, as a function from text, voice and speed to samples and their rate."""
     from mlx_audio.tts.utils import load_model
 
+    # Measured to be within 1% of the speed with no limit.
+    cap_spare_memory(256)
     model = load_model(MLX_MODEL)
 
     def create(text, voice, speed):
