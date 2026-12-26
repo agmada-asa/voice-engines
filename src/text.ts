@@ -85,8 +85,9 @@ const MINUSES: [RegExp, string][] = (() => {
   const unlabelled = `(?<!(?:^|[^\\p{L}])(?:${parts})${gap}(?=[a-z\\d]))(?<!(?:^|[^\\p{L}])(?:${lists})${gap}(?=[a-h\\d]))`;
   // f(x), sin(x), P(A).
   const call = String.raw`(?<![\p{L}\p{N}])(?:[a-zA-Z]|sin|cos|tan|log|ln|exp|max|min|det|sqrt)\([^()\n]*\)`;
-  // (y + 1), with something being worked out: "(b)" is a label.
-  const sum = String.raw`(?<![\p{L}\p{N}])\((?=[^()\n]*(?:[+*/^×−]|\s-\s))(?:[^()\p{L}\n]|(?<!\p{L})\p{L}(?!\p{L}))*\)`;
+  // (y + 1), with something being worked out: "(b)" is a label. Looking behind reads this from its end, so it checks
+  // that the bracket is there before looking ahead again from each character.
+  const sum = String.raw`(?<![\p{L}\p{N}])\((?=[^()\n]*(?:[+*/^×−]|\s-\s))(?<=\()(?:[^()\p{L}\n]|(?<!\p{L})\p{L}(?!\p{L}))*\)`;
   const index = String.raw`(?:_[\p{L}\p{Nd}]+|[₀-₉]+)?`;
   const lone = `(?<![\\p{L}\\p{N}'’])${unlabelled}`;
   const start = String.raw`(?<![\p{L}\p{N}.])\d+(?:\.\d+)?`;
