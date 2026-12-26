@@ -57,7 +57,7 @@ The shared folder is used by every app that has voice-engines, so a model is onl
 
 Set `VOICE_ENGINES_DIR` to keep it somewhere else. `dataDir()` returns the folder in use.
 
-If the connection drops, or the app quits partway, Parakeet Ultra's download carries on from what had arrived. Until then its unfinished files stay in the shared folder, with names ending in `.partial`.
+If the connection drops, or the app quits partway, the next try carries on from what had arrived. That applies to Parakeet Ultra and Kokoro on a CPU, whose files are checked against a known hash. Until then the unfinished files stay in the shared folder, with names ending in `.partial` or `.download`. On Windows, Kokoro starts again after a restart.
 
 ## Removing it
 

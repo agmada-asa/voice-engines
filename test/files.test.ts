@@ -1,6 +1,6 @@
 /** Downloads over bad connections: what's fetched again, what's left behind, and that nothing damaged is kept. */
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
@@ -8,7 +8,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, afterEach, before, beforeEach, test } from "node:test";
-import { download, madeOnce, tidy } from "../src/files.ts";
+import { download, madeOnce, tidy, WORKERS } from "../src/files.ts";
 
 const FILE = randomBytes(1_000_000);
 const EXPECTED = { size: FILE.length, sha256: createHash("sha256").update(FILE).digest("hex") };
@@ -161,4 +161,66 @@ test("tidying removes only what processes that have gone left", async () => {
   for (const name of [`model.${DEAD}.partial`, `model.${process.ppid}.partial`, `other.${DEAD}.partial`]) mkdirSync(join(folder, name));
   await tidy(join(folder, "model"));
   assert.deepEqual(readdirSync(folder).sort(), [`model.${process.ppid}.partial`, `other.${DEAD}.partial`]);
+});
+
+/** Runs [script] in workers/kokoro_worker.py's own namespace, without its packages, with FILE as its model. */
+function kokoro(script: string): Promise<string> {
+  const setup = `
+import runpy, sys, types
+sys.path.insert(0, ${JSON.stringify(WORKERS)})
+for name in ("numpy", "speaking", "certifi"):
+    sys.modules[name] = types.ModuleType(name)
+sys.modules["speaking"].serve = lambda load: None
+sys.modules["certifi"].where = lambda: None
+sys.argv = ["kokoro_worker.py", ${JSON.stringify(folder)}, "af_heart", "1"]
+worker = types.SimpleNamespace(**runpy.run_path(${JSON.stringify(join(WORKERS, "kokoro_worker.py"))}))
+worker.download.__globals__.update(RELEASE=${JSON.stringify(url.replace("/model.bin", ""))}, ONNX_FILES={"model.bin": (${EXPECTED.size}, "${EXPECTED.sha256}")})
+def attempt():
+    try:
+        worker.download("model.bin")
+        print("whole")
+    except Exception as error:
+        print(error)
+`;
+  return new Promise((resolve, reject) => {
+    const child = spawn("python3", ["-IB", "-c", `${setup}${script}`]);
+    let printed = "";
+    let failed = "";
+    child.stdout.on("data", (chunk) => (printed += chunk));
+    child.stderr.on("data", (chunk) => (failed += chunk));
+    child.on("exit", (code) => (code === 0 ? resolve(printed.trim()) : reject(new Error(failed))));
+  });
+}
+
+const python = { skip: spawnSync("python3", ["--version"]).status !== 0 };
+
+test("Kokoro's CPU model isn't used half downloaded, and carries on in the next process", python, async () => {
+  plan = [{ send: 950_000 }];
+  assert.match(await kokoro("attempt()"), /didn't download whole: 950000 of 1000000/);
+  assert.equal(existsSync(path), false);
+  // On Windows a process can't tell whether another has gone, so it starts again.
+  assert.equal(await kokoro("attempt()"), "whole");
+  assert.ok(readFileSync(path).equals(FILE));
+  if (process.platform === "win32") return;
+  whole();
+  assert.equal(sent, FILE.length);
+});
+
+test("Kokoro's CPU model is checked, and replaced if an older version kept half of it", python, async () => {
+  writeFileSync(`${path}.${DEAD}.download`, Buffer.alloc(700_000));
+  assert.equal(await kokoro("attempt(); attempt()"), process.platform === "win32" ? "whole\nwhole" : `model.bin isn't the file expected\nwhole`);
+  writeFileSync(path, FILE.subarray(0, 900_000));
+  const load = `
+for name in ("onnxruntime", "kokoro_onnx"):
+    sys.modules[name] = types.ModuleType(name)
+sys.modules["kokoro_onnx"].Kokoro = None
+def open_onnx(*_):
+    if len(open(${JSON.stringify(path)}, "rb").read()) < ${FILE.length}:
+        raise ValueError("damaged")
+    return "speaks"
+worker.load_onnx.__globals__["open_onnx"] = open_onnx
+print(worker.load_onnx())
+`;
+  assert.equal(await kokoro(load), "speaks");
+  assert.ok(readFileSync(path).equals(FILE));
 });

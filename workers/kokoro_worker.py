@@ -8,9 +8,10 @@ there. argv[2] is the voice to warm up in and argv[3] the CPU threads the ONNX e
 """
 
 import contextlib
+import hashlib
 import os
 import platform
-import shutil
+import re
 import sys
 import urllib.request
 
@@ -34,7 +35,11 @@ from speaking import serve  # noqa: E402
 
 MLX_MODEL = "mlx-community/Kokoro-82M-bf16"
 RELEASE = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.1"
-ONNX_FILES = ("kokoro-v1.0.onnx", "voices-v1.0.bin")
+# The model, then its voices: each file's size and SHA-256.
+ONNX_FILES = {
+    "kokoro-v1.0.onnx": (325_505_369, "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a"),
+    "voices-v1.0.bin": (28_214_398, "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d"),
+}
 RATE = 24_000
 
 
@@ -59,25 +64,66 @@ def load_mlx():
     return create
 
 
+def gone(pid):
+    """Whether the process [pid] has exited. Never sure on Windows, where asking could stop it."""
+    if os.name == "nt":
+        return False
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return True
+    except PermissionError:
+        pass
+    return False
+
+
+def claim(target):
+    """This process's partial of [target], carrying on from one left by a process that quit, if there is one."""
+    mine = f"{target}.{os.getpid()}.download"
+    for name in os.listdir(FILES):
+        pid = re.fullmatch(re.escape(os.path.basename(target)) + r"\.(\d+)\.download", name)
+        if not pid or not gone(int(pid[1])):
+            continue
+        with contextlib.suppress(FileNotFoundError):
+            left = os.path.join(FILES, name)
+            os.remove(left) if os.path.exists(mine) else os.rename(left, mine)
+    return mine
+
+
 def download(name):
-    """Fetches one ONNX model file into FILES, whole or not at all."""
+    """
+    Fetches one ONNX model file into FILES, whole or not at all. What had arrived is kept if it fails or is stopped,
+    and carried on from next time: a slow connection may need longer than a load is given.
+    """
     target = os.path.join(FILES, name)
-    if os.path.isfile(target) and os.path.getsize(target) > 0:
-        return
     import ssl
 
     import certifi
 
+    size, sha256 = ONNX_FILES[name]
     os.makedirs(FILES, exist_ok=True)
-    partial = f"{target}.{os.getpid()}.download"
-    try:
+    partial = claim(target)
+    had = os.path.getsize(partial) if os.path.exists(partial) else 0
+    if had < size:
+        request = urllib.request.Request(f"{RELEASE}/{name}", headers={"Range": f"bytes={had}-"} if had else {})
         context = ssl.create_default_context(cafile=certifi.where())
-        with urllib.request.urlopen(f"{RELEASE}/{name}", context=context, timeout=60) as response, open(partial, "wb") as out:
-            shutil.copyfileobj(response, out)
-        os.replace(partial, target)
-    finally:
-        with contextlib.suppress(FileNotFoundError):
-            os.remove(partial)
+        with urllib.request.urlopen(request, context=context, timeout=60) as response:
+            # 206 is the rest of it; anything else is the whole file again. Unbuffered, so being killed loses nothing.
+            with open(partial, "ab" if response.status == 206 else "wb", buffering=0) as out:
+                while chunk := response.read1(1 << 20):
+                    out.write(chunk)
+        had = os.path.getsize(partial)
+    # A connection that closes early isn't an error to urllib.
+    if had < size:
+        raise OSError(f"{name} didn't download whole: {had} of {size} bytes")
+    digest = hashlib.sha256()
+    with open(partial, "rb") as whole:
+        while chunk := whole.read(1 << 20):
+            digest.update(chunk)
+    if digest.hexdigest() != sha256:
+        os.remove(partial)
+        raise OSError(f"{name} isn't the file expected")
+    os.replace(partial, target)
 
 
 def load_onnx():
@@ -85,8 +131,27 @@ def load_onnx():
     import onnxruntime as rt
     from kokoro_onnx import Kokoro
 
+    def size(name):
+        path = os.path.join(FILES, name)
+        return os.path.getsize(path) if os.path.isfile(path) else 0
+
     for name in ONNX_FILES:
-        download(name)
+        if not size(name):
+            download(name)
+    try:
+        return open_onnx(rt, Kokoro)
+    except Exception:  # noqa: BLE001 - whatever a damaged file does to its reader
+        # Version 0.2.0 kept downloads that had been cut off.
+        short = [name for name, (whole, _) in ONNX_FILES.items() if size(name) < whole]
+        if not short:
+            raise
+        for name in short:
+            download(name)
+        return open_onnx(rt, Kokoro)
+
+
+def open_onnx(rt, Kokoro):  # noqa: N803 - a class
+    """Reads the ONNX model's files and gives its create function."""
     options = rt.SessionOptions()
     options.intra_op_num_threads = int(THREADS)
     options.inter_op_num_threads = 1
@@ -94,8 +159,9 @@ def load_onnx():
     # Idle threads sleep between requests instead of spinning.
     options.add_session_config_entry("session.intra_op.allow_spinning", "0")
     options.add_session_config_entry("session.inter_op.allow_spinning", "0")
-    session = rt.InferenceSession(os.path.join(FILES, ONNX_FILES[0]), sess_options=options, providers=["CPUExecutionProvider"])
-    kokoro = Kokoro.from_session(session, os.path.join(FILES, ONNX_FILES[1]))
+    model, voices = (os.path.join(FILES, name) for name in ONNX_FILES)
+    session = rt.InferenceSession(model, sess_options=options, providers=["CPUExecutionProvider"])
+    kokoro = Kokoro.from_session(session, voices)
 
     def create(text, voice, speed):
         return kokoro.create(text, voice=voice, speed=speed, lang="en-gb" if british(voice) else "en-us")
