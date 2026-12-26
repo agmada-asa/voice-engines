@@ -57,6 +57,8 @@ The shared folder is used by every app that has voice-engines, so a model is onl
 
 Set `VOICE_ENGINES_DIR` to keep it somewhere else. `dataDir()` returns the folder in use.
 
+If the connection drops, or the app quits partway, Parakeet Ultra's download carries on from what had arrived. Until then its unfinished files stay in the shared folder, with names ending in `.partial`.
+
 ## Removing it
 
 Delete the shared folder to remove its models. Whisper, Kokoro and Chatterbox are in `~/.cache/huggingface/hub`, which other tools may use too.
