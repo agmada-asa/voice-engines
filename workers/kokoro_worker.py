@@ -106,13 +106,17 @@ def load_onnx():
 
 
 def load():
-    """The engine's name and its create function, after speaking once at two lengths: the first of each is slow."""
+    """
+    The engine's name and its create function, after speaking once: that's when the weights and English are read. On the
+    CPU it speaks at two lengths. On the GPU the second took 0.3 s of every start and made the first request no faster.
+    """
     engine, create = "onnx", None
     if platform.system() == "Darwin" and platform.machine() == "arm64" and importable("mlx_audio"):
         engine, create = "mlx", load_mlx()
     create = create or load_onnx()
     create("Ready.", WARM_VOICE, 1.0)
-    create("Here's a sentence about as long as the opening of a reply, so the first one isn't slow.", WARM_VOICE, 1.0)
+    if engine == "onnx":
+        create("Here's a sentence about as long as the opening of a reply, so the first one isn't slow.", WARM_VOICE, 1.0)
     return engine, create
 
 

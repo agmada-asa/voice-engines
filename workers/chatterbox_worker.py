@@ -86,7 +86,10 @@ def levelled(samples):
 
 
 def load():
-    """The engine's name and its create function, after speaking once at two lengths: the first of each is slow."""
+    """
+    The engine's name and its create function, after speaking once: that's when the weights are read. A second, longer
+    piece took 1.3 s of every start and made the first request no faster.
+    """
     import mlx.core as mx
     from huggingface_hub import constants, snapshot_download
     from mlx_audio.tts.models.chatterbox_turbo.chatterbox_turbo import Conditionals, T3Cond
@@ -137,7 +140,6 @@ def load():
         return np.concatenate(said) if said else np.zeros(int(END_S * RATE), dtype=np.float32), RATE
 
     create("Ready.", WARM_VOICE, 1.0)
-    create("Here's a sentence about as long as the opening of a reply, so the first one isn't slow.", WARM_VOICE, 1.0)
     return "mlx", create
 
 
