@@ -129,10 +129,10 @@ test("a path or an address is its name", () => {
 });
 
 test("a long run of letters, digits or spaces doesn't hold up the page", () => {
-  const runs = ["機械学習は人工知能の一分野でありデータから規則を学ぶ技術です", "QWJjZGVG12", "3141592653", " ", "\n"].map((unit) => `’${unit.repeat(20_000 / unit.length)}b`);
+  const runs = ["機械学習は人工知能の一分野でありデータから規則を学ぶ技術です", "QWJjZGVG12", "3141592653", "機)", " ", "\n"].map((unit) => `’${unit.repeat(20_000 / unit.length)}b`);
   const began = performance.now();
   for (const run of runs) assert.equal(spokenProse(run), run);
-  placeName(runs[1]);
+  assert.equal(placeName(`/a${"/".repeat(20_000)}b`), "b");
   // It takes about 15 ms. When the time grew with the square of the length it was over a minute.
   assert.ok(performance.now() - began < 3_000, `${Math.round(performance.now() - began)} ms`);
 });

@@ -180,7 +180,7 @@ export function spokenProse(text: string, { power = simplePower }: { power?: (ex
     .replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻ⁿ]+/g, (raised) => `^{${[...raised].map((char) => RAISED[char]).join("")}}`)
     // Powers written in prose, such as "x^2" or "10^{-3}". The whole of "x^23" is the exponent. A base starts where its
     // run does, or at a bracket straight after an exponent, so a long run with no power in it is only read once.
-    .replace(/(?:(?<![\p{L}\p{N})\]])|(?<=[\p{L}\p{N}])(?=[)\]]))([\p{L}\p{N})\]]+)\^(\{[^{}]*\}|-?[\p{L}\p{N}.]+)/gu, (written, base: string, exponent: string) => {
+    .replace(/(?:(?<![\p{L}\p{N})\]])|(?=[)\]])(?<=\^-?[\p{L}\p{N}.]+))([\p{L}\p{N})\]]+)\^(\{[^{}]*\}|-?[\p{L}\p{N}.]+)/gu, (written, base: string, exponent: string) => {
       const said = power(exponent.replace(/^\{|\}$/g, ""));
       return said ? `${base} ${said}` : written;
     })
